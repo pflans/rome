@@ -20,3 +20,17 @@ test('deserialize rejects saves missing required fields', () => {
   expect(deserialize('null').ok).toBe(false)
   expect(deserialize('42').ok).toBe(false)
 })
+
+test('deserialize rejects saves whose fields have the wrong shape', () => {
+  const broken = [
+    { ...g, map: null },
+    { ...g, map: { ...g.map, cells: [] } },
+    { ...g, map: { ...g.map, settlements: {} } },
+    { ...g, armies: [] },
+    { ...g, season: 'monsoon' },
+    { ...g, fog: null },
+    { ...g, turn: '3' },
+    { ...g, factions: {} },
+  ]
+  for (const b of broken) expect(deserialize(JSON.stringify(b)).ok).toBe(false)
+})

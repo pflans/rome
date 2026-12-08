@@ -1,0 +1,11 @@
+# Changelog
+
+## [Unreleased]
+
+### Added
+- Parchment-style hex map of Italy, Sicily, Sardinia, Corsica and the Carthaginian coast, with 12 settlements, provinces and three roads (Via Appia paved, Via Flaminia and the southern Appia dirt).
+- Legio I at Roma: click to select, hover to preview the path and its cost (solid line for this turn, dashed beyond), click to march. Roads are cheaper, winter doubles costs, and the sea is impassable.
+- Four seasons per turn, starting spring 270 BC. End turn with the button or Enter. Esc or right-click deselects.
+- Fog of war: unexplored, explored (dimmed) and visible.
+- Save and Load buttons, stored in the browser. A damaged save is rejected and the current game is kept.
+- Pan by dragging and zoom with the wheel (0.5× to 3×). The camera stays inside the map.
