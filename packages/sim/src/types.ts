@@ -1,0 +1,36 @@
+import type { Hex, HexKey } from './hex'
+
+export type Terrain = 'water' | 'plains' | 'forest' | 'hills' | 'marsh' | 'mountains'
+export type RoadTier = 'dirt' | 'paved' | 'highway'
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
+export type FogState = 'unexplored' | 'explored' | 'visible'
+
+export interface HexCell { terrain: Terrain; provinceId: string | null }
+export interface Settlement { id: string; name: string; hex: Hex; factionId: string; population: number }
+export interface Province { id: string; name: string; settlementId: string }
+/** Consecutive hexes in `path` are adjacent. */
+export interface Road { id: string; tier: RoadTier; path: Hex[] }
+export interface MapData {
+  cols: number
+  rows: number
+  cells: Record<HexKey, HexCell>
+  settlements: Settlement[]
+  provinces: Province[]
+  roads: Road[]
+}
+export interface Faction { id: string; name: string; culture: string; isPlayer: boolean }
+export interface Army { id: string; name: string; factionId: string; hex: Hex; movementLeft: number }
+export interface GameState {
+  version: 1
+  turn: number
+  year: number
+  season: Season
+  playerFactionId: string
+  map: MapData
+  factions: Faction[]
+  armies: Record<string, Army>
+  /** factionId → hex → fog state */
+  fog: Record<string, Record<HexKey, FogState>>
+}
+export type Command = { type: 'moveArmy'; armyId: string; to: Hex } | { type: 'endTurn' }
+export type CommandResult = { ok: true; state: GameState } | { ok: false; state: GameState; error: string }
