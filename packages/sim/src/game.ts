@@ -1,5 +1,6 @@
 import { offsetToAxial } from './hex'
 import { moveArmy } from './movement'
+import { updateAllFog } from './fog'
 import type { Army, Command, CommandResult, Faction, GameState, MapData, Season } from './types'
 
 export const BASE_MOVEMENT = 24
@@ -19,7 +20,7 @@ export function createGame(map: MapData, scenario: Scenario): GameState {
   }
   const fog: GameState['fog'] = {}
   for (const f of scenario.factions) fog[f.id] = {}
-  return {
+  return updateAllFog({
     version: 1,
     turn: 0,
     year: START_YEAR,
@@ -29,7 +30,7 @@ export function createGame(map: MapData, scenario: Scenario): GameState {
     factions: scenario.factions,
     armies,
     fog,
-  }
+  })
 }
 
 export function applyCommand(state: GameState, cmd: Command): CommandResult {
@@ -45,11 +46,11 @@ function endTurn(state: GameState): GameState {
   const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length]!
   const armies: Record<string, Army> = {}
   for (const [id, a] of Object.entries(state.armies)) armies[id] = { ...a, movementLeft: BASE_MOVEMENT }
-  return {
+  return updateAllFog({
     ...state,
     turn: state.turn + 1,
     season: next,
     year: state.season === 'winter' ? state.year + 1 : state.year,
     armies,
-  }
+  })
 }

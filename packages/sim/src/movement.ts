@@ -1,4 +1,5 @@
 import { hexDistance, hexKey, neighbors, parseHexKey, type Hex, type HexKey } from './hex'
+import { updateFog } from './fog'
 import type { CommandResult, GameState, RoadTier, Terrain } from './types'
 
 export const TERRAIN_COST: Record<Terrain, number | null> = {
@@ -83,19 +84,16 @@ export function moveArmy(state: GameState, armyId: string, to: Hex): CommandResu
   const route = findPath(state, army.hex, to)
   if (!route) return { ok: false, state, error: "Can't reach there" }
 
-  let hex = army.hex
-  let movementLeft = army.movementLeft
+  let next = state
   let moved = 0
   for (const step of route.path) {
-    const c = moveCost(state, hex, step)!
-    if (c > movementLeft) break
-    movementLeft -= c
-    hex = step
+    const current = next.armies[armyId]!
+    const c = moveCost(next, current.hex, step)!
+    if (c > current.movementLeft) break
+    const armies = { ...next.armies, [armyId]: { ...current, hex: step, movementLeft: current.movementLeft - c } }
+    next = updateFog({ ...next, armies }, army.factionId)
     moved++
   }
   if (route.path.length > 0 && moved === 0) return { ok: false, state, error: 'No movement left' }
-  return {
-    ok: true,
-    state: { ...state, armies: { ...state.armies, [armyId]: { ...army, hex, movementLeft } } },
-  }
+  return { ok: true, state: next }
 }
