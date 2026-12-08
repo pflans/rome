@@ -1,0 +1,194 @@
+import { Container, Graphics, Text } from 'pixi.js'
+import { hexKey, hexToPixel, neighbors, parseHexKey, type GameState, type Hex, type MapData } from 'sim'
+
+export interface DrawOptions {
+  hexSize: number
+  selectedArmyId: string | null
+  pathPreview: Hex[] | null
+}
+
+const COLORS = {
+  water: 0xbcd0cf,
+  land: 0xecdcb4,
+  coast: 0x6b5634,
+  ink: 0x6b5634,
+  road: 0x7a4b25,
+  settlement: 0x8b3a2b,
+  label: 0x3b2a1a,
+  unexplored: 0xe8dcc0,
+  explored: 0x5a4630,
+  path: 0x3b2a1a,
+  selected: 0xfff4d0,
+}
+const FACTION_COLORS: Record<string, number> = {
+  romans: 0xa3271d,
+  carthage: 0x6b3fa0,
+  greek_cities: 0x2b5c8b,
+  rebels: 0x555555,
+}
+const ROAD_WIDTH = { dirt: 1.5, paved: 2.5, highway: 4.5 } as const
+
+// Corner k of a pointy-top hex sits at angle 60k - 30 degrees (y points down).
+function corners(cx: number, cy: number, size: number): number[] {
+  const pts: number[] = []
+  for (let k = 0; k < 6; k++) {
+    const a = (Math.PI / 180) * (60 * k - 30)
+    pts.push(cx + size * Math.cos(a), cy + size * Math.sin(a))
+  }
+  return pts
+}
+// The two corners shared with the neighbor in each direction (E, NE, NW, W, SW, SE).
+const EDGE_CORNERS: [number, number][] = [[0, 1], [5, 0], [4, 5], [3, 4], [2, 3], [1, 2]]
+
+export function mapPixelBounds(map: MapData, size: number) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const k of Object.keys(map.cells)) {
+    const p = hexToPixel(parseHexKey(k), size)
+    minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x)
+    minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y)
+  }
+  return { minX: minX - size, minY: minY - size, maxX: maxX + size, maxY: maxY + size }
+}
+
+/** Terrain and coast never change during a game, so each container draws them once per map. */
+const terrainCache = new WeakMap<Container, { map: MapData; layer: Container }>()
+
+function terrainLayer(container: Container, map: MapData, size: number): Container {
+  const cached = terrainCache.get(container)
+  if (cached?.map === map) return cached.layer
+  cached?.layer.destroy({ children: true })
+  const layer = new Container()
+  const fill = new Graphics()
+  const marks = new Graphics()
+  const coast = new Graphics()
+  for (const [k, cell] of Object.entries(map.cells)) {
+    if (cell.terrain === 'water') continue
+    const h = parseHexKey(k)
+    const { x, y } = hexToPixel(h, size)
+    // Slightly oversized polygons hide seams between neighbors; no grid lines.
+    fill.poly(corners(x, y, size + 0.6)).fill(COLORS.land)
+    drawTerrainMark(marks, cell.terrain, x, y, size)
+    const pts = corners(x, y, size)
+    neighbors(h).forEach((n, i) => {
+      if (map.cells[hexKey(n)]?.terrain !== 'water') return
+      const [a, b] = EDGE_CORNERS[i]!
+      coast.moveTo(pts[a * 2]!, pts[a * 2 + 1]!).lineTo(pts[b * 2]!, pts[b * 2 + 1]!)
+    })
+  }
+  coast.stroke({ width: 1.5, color: COLORS.coast, cap: 'round' })
+  marks.stroke({ width: 1, color: COLORS.ink, alpha: 0.7 })
+  layer.addChild(fill, coast, marks)
+  terrainCache.set(container, { map, layer })
+  return layer
+}
+
+function drawTerrainMark(g: Graphics, terrain: string, x: number, y: number, size: number) {
+  const s = size * 0.35
+  switch (terrain) {
+    case 'mountains':
+      g.moveTo(x - s * 1.3, y + s * 0.6).lineTo(x - s * 0.2, y - s * 0.9).lineTo(x + s * 0.4, y)
+      g.moveTo(x, y + s * 0.6).lineTo(x + s * 0.6, y - s * 0.4).lineTo(x + s * 1.2, y + s * 0.6)
+      break
+    case 'hills':
+      g.moveTo(x - s, y + s * 0.3).lineTo(x - s * 0.3, y - s * 0.4).lineTo(x + s * 0.3, y + s * 0.3)
+      break
+    case 'forest':
+      g.circle(x - s * 0.6, y, s * 0.35).circle(x + s * 0.4, y - s * 0.3, s * 0.35).circle(x + s * 0.2, y + s * 0.5, s * 0.35)
+      break
+    case 'marsh':
+      g.moveTo(x - s, y - s * 0.3).lineTo(x - s * 0.1, y - s * 0.3)
+      g.moveTo(x - s * 0.4, y + s * 0.3).lineTo(x + s * 0.8, y + s * 0.3)
+      break
+  }
+}
+
+function dashedLine(g: Graphics, pts: { x: number; y: number }[], dash: number, gap: number) {
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!, b = pts[i]!
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len
+    for (let d = 0; d < len; d += dash + gap) {
+      const e = Math.min(d + dash, len)
+      g.moveTo(a.x + ux * d, a.y + uy * d).lineTo(a.x + ux * e, a.y + uy * e)
+    }
+  }
+}
+
+/** Clears `container` and draws the whole map for `state`. */
+export function drawMap(container: Container, state: GameState, opts: DrawOptions): void {
+  const { hexSize: size } = opts
+  const px = (h: Hex) => hexToPixel(h, size)
+
+  // Destroy the per-draw children; the cached terrain layer is only detached.
+  const terrain = terrainLayer(container, state.map, size)
+  for (const child of container.removeChildren()) if (child !== terrain) child.destroy({ children: true })
+  container.addChild(terrain)
+
+  const roads = new Graphics()
+  for (const road of state.map.roads) {
+    const pts = road.path.map(px)
+    if (road.tier === 'dirt') dashedLine(roads, pts, 5, 4)
+    else {
+      roads.moveTo(pts[0]!.x, pts[0]!.y)
+      for (const p of pts.slice(1)) roads.lineTo(p.x, p.y)
+    }
+    roads.stroke({ width: ROAD_WIDTH[road.tier], color: COLORS.road, cap: 'round', join: 'round' })
+  }
+  container.addChild(roads)
+
+  const towns = new Graphics()
+  container.addChild(towns)
+  for (const s of state.map.settlements) {
+    const { x, y } = px(s.hex)
+    const r = 3 + 6 * Math.sqrt(s.population / 20000)
+    towns.circle(x, y, r).fill(COLORS.settlement).stroke({ width: 1, color: COLORS.label })
+    const label = new Text({
+      text: s.name,
+      style: { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 13, fill: COLORS.label, fontStyle: 'italic' },
+      resolution: 3,
+    })
+    label.anchor.set(0.5, 0)
+    label.position.set(x, y + r + 2)
+    container.addChild(label)
+  }
+
+  const fog = state.fog[state.playerFactionId] ?? {}
+  const fogFill = new Graphics()
+  const fogDim = new Graphics()
+  const hatch = new Graphics()
+  for (const k of Object.keys(state.map.cells)) {
+    const f = fog[k] ?? 'unexplored'
+    if (f === 'visible') continue
+    const { x, y } = px(parseHexKey(k))
+    if (f === 'unexplored') {
+      fogFill.poly(corners(x, y, size + 0.6)).fill(COLORS.unexplored)
+      hatch.moveTo(x - size * 0.5, y + size * 0.3).lineTo(x + size * 0.5, y - size * 0.3)
+    } else {
+      fogDim.poly(corners(x, y, size + 0.6)).fill({ color: COLORS.explored, alpha: 0.4 })
+    }
+  }
+  hatch.stroke({ width: 1, color: COLORS.ink, alpha: 0.12 })
+  container.addChild(fogDim, fogFill, hatch)
+
+  if (opts.pathPreview && opts.pathPreview.length > 0) {
+    const army = opts.selectedArmyId ? state.armies[opts.selectedArmyId] : undefined
+    const pts = [...(army ? [army.hex] : []), ...opts.pathPreview].map(px)
+    const path = new Graphics()
+    path.moveTo(pts[0]!.x, pts[0]!.y)
+    for (const p of pts.slice(1)) path.lineTo(p.x, p.y)
+    path.stroke({ width: 2, color: COLORS.path, alpha: 0.8 })
+    container.addChild(path)
+  }
+
+  const armies = new Graphics()
+  for (const a of Object.values(state.armies)) {
+    if (fog[hexKey(a.hex)] !== 'visible') continue
+    const { x, y } = px(a.hex)
+    if (a.id === opts.selectedArmyId) armies.circle(x, y, size * 0.75).fill({ color: COLORS.selected, alpha: 0.7 })
+    const color = FACTION_COLORS[a.factionId] ?? 0x333333
+    // Banner: pole with a swallow-tailed flag.
+    armies.moveTo(x - 6, y + 10).lineTo(x - 6, y - 14).stroke({ width: 2, color: COLORS.label })
+    armies.poly([x - 5, y - 14, x + 9, y - 14, x + 6, y - 9, x + 9, y - 4, x - 5, y - 4]).fill(color).stroke({ width: 1, color: COLORS.label })
+  }
+  container.addChild(armies)
+}

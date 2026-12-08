@@ -1,0 +1,25 @@
+{
+  "name": "client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "pixi.js": "8",
+    "react": "19",
+    "react-dom": "19",
+    "sim": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "5",
+    "vite": "6",
+    "vitest": "2"
+  }
+}
