@@ -1,0 +1,12 @@
+{
+  "playerFactionId": "romans",
+  "factions": [
+    { "id": "romans", "name": "Rome", "culture": "roman", "isPlayer": true },
+    { "id": "carthage", "name": "Carthage", "culture": "punic", "isPlayer": false },
+    { "id": "greek_cities", "name": "Greek cities", "culture": "greek", "isPlayer": false },
+    { "id": "rebels", "name": "Rebels", "culture": "barbarian", "isPlayer": false }
+  ],
+  "armies": [
+    { "id": "legio_i", "name": "Legio I", "factionId": "romans", "col": 23, "row": 31 }
+  ]
+}

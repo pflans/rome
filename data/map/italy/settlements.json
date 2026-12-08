@@ -1,0 +1,14 @@
+[
+  {"id": "roma", "name": "Roma", "col": 23, "row": 31, "factionId": "romans", "population": 20000},
+  {"id": "ariminum", "name": "Ariminum", "col": 23, "row": 16, "factionId": "romans", "population": 3000},
+  {"id": "arretium", "name": "Arretium", "col": 20, "row": 20, "factionId": "romans", "population": 5000},
+  {"id": "capua", "name": "Capua", "col": 31, "row": 37, "factionId": "romans", "population": 12000},
+  {"id": "neapolis", "name": "Neapolis", "col": 31, "row": 39, "factionId": "romans", "population": 8000},
+  {"id": "tarentum", "name": "Tarentum", "col": 45, "row": 41, "factionId": "romans", "population": 10000},
+  {"id": "brundisium", "name": "Brundisium", "col": 48, "row": 40, "factionId": "romans", "population": 4000},
+  {"id": "rhegium", "name": "Rhegium", "col": 38, "row": 59, "factionId": "romans", "population": 4000},
+  {"id": "syracusae", "name": "Syracusae", "col": 36, "row": 66, "factionId": "greek_cities", "population": 15000},
+  {"id": "messana", "name": "Messana", "col": 37, "row": 58, "factionId": "carthage", "population": 5000},
+  {"id": "lilybaeum", "name": "Lilybaeum", "col": 23, "row": 61, "factionId": "carthage", "population": 6000},
+  {"id": "carthago", "name": "Carthago", "col": 12, "row": 67, "factionId": "carthage", "population": 20000}
+]
