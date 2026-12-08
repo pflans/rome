@@ -1,5 +1,5 @@
 import { test, expect } from 'vitest'
-import { createGame, parseMap } from 'sim'
+import { createGame, parseMap, serialize } from 'sim'
 import { createStore } from '../src/store'
 
 const map = parseMap('....\n....\n', [], [])
@@ -40,4 +40,25 @@ test('replace swaps state and notifies; unsubscribe stops notifications', () => 
   off()
   store.replace(initial())
   expect(calls).toBe(1)
+})
+
+test('loadFromText with a corrupted string errors and leaves state unchanged', () => {
+  const store = createStore(initial())
+  const before = store.getState()
+  let calls = 0
+  store.subscribe(() => calls++)
+  const r = store.loadFromText('{"version":1,')
+  expect(r.ok).toBe(false)
+  expect(r.error).toBeTruthy()
+  expect(store.getState()).toBe(before)
+  expect(calls).toBe(0)
+})
+
+test('loadFromText restores a saved game', () => {
+  const store = createStore(initial())
+  store.dispatch({ type: 'endTurn' })
+  const saved = serialize(store.getState())
+  const other = createStore(initial())
+  expect(other.loadFromText(saved)).toEqual({ ok: true })
+  expect(other.getState()).toEqual(store.getState())
 })

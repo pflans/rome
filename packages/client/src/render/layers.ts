@@ -1,10 +1,11 @@
-import { Container, Graphics, Text } from 'pixi.js'
+import { AlphaFilter, Container, Graphics, Text } from 'pixi.js'
 import { hexKey, hexToPixel, neighbors, parseHexKey, type GameState, type Hex, type MapData } from 'sim'
+import type { PathPreview } from '../preview'
 
 export interface DrawOptions {
   hexSize: number
   selectedArmyId: string | null
-  pathPreview: Hex[] | null
+  pathPreview: PathPreview | null
 }
 
 const COLORS = {
@@ -164,20 +165,39 @@ export function drawMap(container: Container, state: GameState, opts: DrawOption
       fogFill.poly(corners(x, y, size + 0.6)).fill(COLORS.unexplored)
       hatch.moveTo(x - size * 0.5, y + size * 0.3).lineTo(x + size * 0.5, y - size * 0.3)
     } else {
-      fogDim.poly(corners(x, y, size + 0.6)).fill({ color: COLORS.explored, alpha: 0.4 })
+      fogDim.poly(corners(x, y, size + 0.6)).fill(COLORS.explored)
     }
   }
   hatch.stroke({ width: 1, color: COLORS.ink, alpha: 0.12 })
+  // Fade the dim layer as one image so overlapping hex edges don't blend twice into visible seams.
+  fogDim.filters = [new AlphaFilter({ alpha: 0.4 })]
   container.addChild(fogDim, fogFill, hatch)
 
-  if (opts.pathPreview && opts.pathPreview.length > 0) {
-    const army = opts.selectedArmyId ? state.armies[opts.selectedArmyId] : undefined
-    const pts = [...(army ? [army.hex] : []), ...opts.pathPreview].map(px)
-    const path = new Graphics()
-    path.moveTo(pts[0]!.x, pts[0]!.y)
-    for (const p of pts.slice(1)) path.lineTo(p.x, p.y)
-    path.stroke({ width: 2, color: COLORS.path, alpha: 0.8 })
-    container.addChild(path)
+  const army = opts.selectedArmyId ? state.armies[opts.selectedArmyId] : undefined
+  if (army && opts.pathPreview && opts.pathPreview.path.length > 0) {
+    const { path: hexes, reachable, cost } = opts.pathPreview
+    const pts = [army.hex, ...hexes].map(px)
+    const g = new Graphics()
+    // Solid for the part reachable this turn, dashed for the rest.
+    if (reachable > 0) {
+      g.moveTo(pts[0]!.x, pts[0]!.y)
+      for (const p of pts.slice(1, reachable + 1)) g.lineTo(p.x, p.y)
+      g.stroke({ width: 3, color: COLORS.path, alpha: 0.85, cap: 'round', join: 'round' })
+    }
+    if (reachable < hexes.length) {
+      dashedLine(g, pts.slice(reachable), 6, 5)
+      g.stroke({ width: 2, color: COLORS.path, alpha: 0.6, cap: 'round' })
+    }
+    const end = pts[pts.length - 1]!
+    g.circle(end.x, end.y, 4).fill(COLORS.path)
+    const label = new Text({
+      text: String(cost),
+      style: { fontFamily: 'Georgia, serif', fontSize: 12, fontWeight: 'bold', fill: COLORS.label, stroke: { color: COLORS.land, width: 3 } },
+      resolution: 3,
+    })
+    label.anchor.set(0, 1)
+    label.position.set(end.x + 6, end.y - 4)
+    container.addChild(g, label)
   }
 
   const armies = new Graphics()

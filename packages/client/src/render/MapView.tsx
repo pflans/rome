@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Application, Container } from 'pixi.js'
-import { hexToPixel, type GameState, type Hex } from 'sim'
+import { hexToPixel, hexKey, pixelToHex, type GameState, type Hex } from 'sim'
+import type { PathPreview } from '../preview'
 import { drawMap, mapPixelBounds } from './layers'
 
 export const HEX_SIZE = 24
@@ -10,7 +11,11 @@ const MAX_ZOOM = 3
 interface Props {
   state: GameState
   selectedArmyId: string | null
-  pathPreview: Hex[] | null
+  pathPreview: PathPreview | null
+  onHexClick(hex: Hex): void
+  /** Called with the hovered map hex, or null when the pointer leaves the map. */
+  onHexHover(hex: Hex | null): void
+  onCancel(): void
 }
 
 interface Scene {
@@ -18,11 +23,12 @@ interface Scene {
   world: Container
 }
 
-export function MapView({ state, selectedArmyId, pathPreview }: Props) {
+export function MapView(props: Props) {
+  const { state, selectedArmyId, pathPreview } = props
   const hostRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<Scene | null>(null)
-  const latest = useRef({ state, selectedArmyId, pathPreview })
-  latest.current = { state, selectedArmyId, pathPreview }
+  const latest = useRef(props)
+  latest.current = props
 
   // Create the Pixi app once; pan and zoom live here.
   useEffect(() => {
@@ -62,19 +68,53 @@ export function MapView({ state, selectedArmyId, pathPreview }: Props) {
       clamp()
       redraw()
 
-      let drag: { x: number; y: number; wx: number; wy: number } | null = null
+      let drag: { x: number; y: number; wx: number; wy: number; moved: boolean } | null = null
+      let hovered: string | null = null
       const canvas = app.canvas
+      const hexAt = (e: PointerEvent): Hex | null => {
+        const rect = canvas.getBoundingClientRect()
+        const p = world.toLocal({ x: e.clientX - rect.left, y: e.clientY - rect.top })
+        const h = pixelToHex(p.x, p.y, HEX_SIZE)
+        return latest.current.state.map.cells[hexKey(h)] ? h : null
+      }
       const onDown = (e: PointerEvent) => {
         if (e.button !== 0) return
-        drag = { x: e.clientX, y: e.clientY, wx: world.x, wy: world.y }
+        drag = { x: e.clientX, y: e.clientY, wx: world.x, wy: world.y, moved: false }
         canvas.setPointerCapture(e.pointerId)
       }
       const onMove = (e: PointerEvent) => {
-        if (!drag) return
-        world.position.set(drag.wx + e.clientX - drag.x, drag.wy + e.clientY - drag.y)
-        clamp()
+        if (drag) {
+          if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) drag.moved = true
+          if (drag.moved) {
+            world.position.set(drag.wx + e.clientX - drag.x, drag.wy + e.clientY - drag.y)
+            clamp()
+          }
+          return
+        }
+        const h = hexAt(e)
+        const k = h ? hexKey(h) : null
+        if (k !== hovered) {
+          hovered = k
+          latest.current.onHexHover(h)
+        }
       }
-      const onUp = () => { drag = null }
+      const onUp = (e: PointerEvent) => {
+        const wasClick = drag && !drag.moved
+        drag = null
+        if (!wasClick) return
+        const h = hexAt(e)
+        if (h) latest.current.onHexClick(h)
+      }
+      const onLeave = () => {
+        if (hovered !== null) {
+          hovered = null
+          latest.current.onHexHover(null)
+        }
+      }
+      const onContext = (e: MouseEvent) => {
+        e.preventDefault()
+        latest.current.onCancel()
+      }
       const onWheel = (e: WheelEvent) => {
         e.preventDefault()
         const rect = canvas.getBoundingClientRect()
@@ -93,12 +133,16 @@ export function MapView({ state, selectedArmyId, pathPreview }: Props) {
       canvas.addEventListener('pointermove', onMove)
       canvas.addEventListener('pointerup', onUp)
       canvas.addEventListener('wheel', onWheel, { passive: false })
+      canvas.addEventListener('pointerleave', onLeave)
+      canvas.addEventListener('contextmenu', onContext)
       app.renderer.on('resize', onResize)
       cleanup = () => {
         canvas.removeEventListener('pointerdown', onDown)
         canvas.removeEventListener('pointermove', onMove)
         canvas.removeEventListener('pointerup', onUp)
         canvas.removeEventListener('wheel', onWheel)
+        canvas.removeEventListener('pointerleave', onLeave)
+        canvas.removeEventListener('contextmenu', onContext)
         app.renderer.off('resize', onResize)
       }
     })
