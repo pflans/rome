@@ -1,4 +1,5 @@
 import { offsetToAxial } from './hex'
+import { moveArmy } from './movement'
 import type { Army, Command, CommandResult, Faction, GameState, MapData, Season } from './types'
 
 export const BASE_MOVEMENT = 24
@@ -36,7 +37,7 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
     case 'endTurn':
       return { ok: true, state: endTurn(state) }
     case 'moveArmy':
-      return { ok: false, state, error: 'Not implemented' }
+      return moveArmy(state, cmd.armyId, cmd.to)
   }
 }
 
