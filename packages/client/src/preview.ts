@@ -1,4 +1,4 @@
-import { findPath, moveCost, type GameState, type Hex } from 'sim'
+import { moveCost, routeFor, type GameState, type Hex } from 'sim'
 
 export interface PathPreview {
   path: Hex[]
@@ -10,7 +10,7 @@ export interface PathPreview {
 export function planPreview(state: GameState, armyId: string, to: Hex): PathPreview | null {
   const army = state.armies[armyId]
   if (!army) return null
-  const route = findPath(state, army.hex, to)
+  const route = routeFor(state, armyId, to)
   if (!route) return null
   let left = army.movementLeft
   let from = army.hex

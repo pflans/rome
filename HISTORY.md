@@ -1,5 +1,15 @@
 # History
 
+## 2026-12-09: Milestone 2b, war
+
+- Built `docs/superpowers/plans/2026-12-09-milestone-2b-war.md` (7 tasks, executed inline), from the Milestone 2 design. Milestone 2 is complete.
+- User decision: Withdraw falls back away from the city with the movement left (the spec said the army stays put). Ideas parked for later in `docs/ideas.md`: card-game or tactical-hex battles, and a 15th-century setting.
+- Sim: seeded generator in the state (save format version 3), units with class, stats and data-driven abilities (testudo, phalanx, warcry, hill fighters), `resolveBattle` with deployed lines, missiles then melee, flanking, morale, rout and panic, up to 12 rounds. Battle report with story lines. Assault and withdraw commands; moves stop next to enemy cities and never pass through them; winning captures the city at 85% population.
+- Battle tester: `pnpm --filter sim battle --attacker … --defender …`, plus balance tests for the matchups and target choice.
+- Tuning changed more than unit stats: kill rate cut from 4 to 1.25, wider damage rolls, random starting morale per unit, light infantry joins the centre, and garrisons got one more unit per tier. Without these, battles ended in one or two rounds and every matchup went 0% or 100%.
+- Client: stance dialog, battle report screen, cities coloured by owner, path preview stops next to enemy cities. Checked by hand in headless Chromium: Legio I took Caere (5 rounds, report and capture shown, Roman recruits offered there), Withdraw fell back, Esc closed the dialog without moving, Enter did not end the turn during the dialog, Save and Load still work. Losing an assault and losing a whole army were checked only by sim tests.
+- Open: all numbers are first guesses tuned against six balance targets; nothing retakes captured cities yet (Milestone 4).
+
 ## 2026-12-08: Milestone 2a, cities and economy
 
 - Built `docs/superpowers/plans/2026-12-08-milestone-2a-cities-economy.md` (7 tasks, executed inline), from the Milestone 2 design (`docs/superpowers/specs/2026-12-08-milestone-2-cities-war-design.md`). Milestone 2b (battles, capturing cities) is the next plan.

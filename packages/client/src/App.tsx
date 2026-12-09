@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { hexKey, serialize, type Hex } from 'sim'
+import { assaultCheck, hexKey, serialize, type BattleReport, type Hex, type Stance } from 'sim'
 import { createInitialGame } from './content'
 import { createStore, useGameState } from './store'
 import { MapView } from './render/MapView'
@@ -8,6 +8,9 @@ import { CityPanel } from './ui/CityPanel'
 import { ArmyPanel } from './ui/ArmyPanel'
 import { cityInfo } from './ui/cityInfo'
 import { armyInfo } from './ui/armyInfo'
+import { assaultInfo } from './ui/assaultInfo'
+import { StanceDialog } from './ui/StanceDialog'
+import { BattleReportScreen } from './ui/BattleReportScreen'
 import { planPreview } from './preview'
 
 export const SAVE_KEY = 'strategy-game.save.v1'
@@ -19,6 +22,8 @@ export function App() {
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null)
   const [hover, setHover] = useState<Hex | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [assaultTarget, setAssaultTarget] = useState<string | null>(null)
+  const [report, setReport] = useState<BattleReport | null>(null)
 
   const preview = useMemo(
     () => (selectedId && hover ? planPreview(state, selectedId, hover) : null),
@@ -27,6 +32,8 @@ export function App() {
 
   const cityPanel = selectedCityId ? cityInfo(state, selectedCityId) : null
   const armyPanel = selectedId ? armyInfo(state, selectedId) : null
+  const assault = selectedId && assaultTarget ? assaultInfo(state, selectedId, assaultTarget) : null
+  const modalOpen = assault !== null || report !== null
 
   const endTurn = () => {
     store.dispatch({ type: 'endTurn' })
@@ -36,9 +43,11 @@ export function App() {
   const deselect = () => {
     setSelectedId(null)
     setSelectedCityId(null)
+    setAssaultTarget(null)
   }
 
   const onHexClick = (hex: Hex) => {
+    if (modalOpen) return
     const k = hexKey(hex)
     const own = Object.values(state.armies).find(a => a.factionId === state.playerFactionId && hexKey(a.hex) === k)
     const town = state.map.settlements.find(s => hexKey(s.hex) === k)
@@ -60,6 +69,27 @@ export function App() {
       return
     }
     const result = store.dispatch({ type: 'moveArmy', armyId: selectedId, to: hex })
+    setMessage(result.ok ? null : result.error)
+    if (town && town.factionId !== state.playerFactionId && assaultCheck(store.getState(), selectedId, town.id) === null) {
+      setAssaultTarget(town.id)
+    }
+  }
+
+  const fight = (stance: Stance) => {
+    if (!selectedId || !assaultTarget) return
+    const result = store.dispatch({ type: 'assault', armyId: selectedId, settlementId: assaultTarget, stance })
+    setAssaultTarget(null)
+    if (!result.ok) return setMessage(result.error)
+    setMessage(null)
+    if (result.battle) setReport(result.battle)
+    const army = result.state.armies[selectedId]
+    if (!army) deselect()
+    else setSelectedCityId(result.state.map.settlements.find(s => hexKey(s.hex) === hexKey(army.hex))?.id ?? null)
+  }
+  const withdraw = () => {
+    if (!selectedId || !assaultTarget) return
+    const result = store.dispatch({ type: 'withdraw', armyId: selectedId, settlementId: assaultTarget })
+    setAssaultTarget(null)
     setMessage(result.ok ? null : result.error)
   }
 
@@ -90,8 +120,12 @@ export function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') deselect()
-      if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) endTurn()
+      if (e.key === 'Escape') {
+        if (report) return setReport(null)
+        if (assaultTarget) return setAssaultTarget(null)
+        deselect()
+      }
+      if (e.key === 'Enter' && !modalOpen && !(e.target instanceof HTMLButtonElement)) endTurn()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -105,13 +139,15 @@ export function App() {
         pathPreview={preview}
         onHexClick={onHexClick}
         onHexHover={setHover}
-        onCancel={deselect}
+        onCancel={() => (assaultTarget ? setAssaultTarget(null) : deselect())}
       />
       <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {cityPanel && <CityPanel info={cityPanel} onRecruit={recruit} />}
         {armyPanel && <ArmyPanel info={armyPanel} onDisband={disband} />}
       </div>
       <Hud state={state} message={message} onEndTurn={endTurn} onSave={save} onLoad={load} />
+      {assault && <StanceDialog info={assault} onStance={fight} onWithdraw={withdraw} />}
+      {report && <BattleReportScreen report={report} onClose={() => setReport(null)} />}
     </>
   )
 }

@@ -27,6 +27,10 @@ const FACTION_COLORS: Record<string, number> = {
   carthage: 0x6b3fa0,
   greek_cities: 0x2b5c8b,
   rebels: 0x555555,
+  etruscans: 0x9a6a1f,
+  samnites: 0x4f6b2a,
+  gauls: 0x2f7a6b,
+  messapians: 0x8a4f6e,
 }
 const ROAD_WIDTH = { dirt: 1.5, paved: 2.5, highway: 4.5 } as const
 
@@ -144,7 +148,7 @@ export function drawMap(container: Container, state: GameState, opts: DrawOption
     const { x, y } = px(s.hex)
     const { radius: r, walls } = settlementIcon(tierOf(s.population))
     if (walls) towns.circle(x, y, r + 3).stroke({ width: 2, color: COLORS.label })
-    towns.circle(x, y, r).fill(COLORS.settlement).stroke({ width: 1, color: COLORS.label })
+    towns.circle(x, y, r).fill(FACTION_COLORS[s.factionId] ?? COLORS.settlement).stroke({ width: 1, color: COLORS.label })
     const label = new Text({
       text: s.name,
       style: { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 13, fill: COLORS.label, fontStyle: 'italic' },

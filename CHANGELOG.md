@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Ordering your army onto an enemy city opens a stance dialog (Attack, Hold, Withdraw) showing both sides. A battle report follows with the story of the fight, casualties per unit and the abilities that mattered. Cities are coloured by owner, so a captured city turns Roman red.
 - Independent cities hold one more unit than before (a town now has three), so Legio I alone takes most towns but not every one, and not Capua.
 - Armies can assault independent cities. Marching onto an enemy city stops next to it; the battle between deployed lines is seeded, and a win captures the city (it keeps 85% of its people, its garrison is gone). Withdrawing falls back away from the city with the movement left.
 - Click a city to see its tier, people, garrison and, if it's yours, recruit units. Click your army to see its units and disband it. A city out of sight says "Out of sight".
