@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Cities grow each season (faster in spring and summer, slower near the cap) and Rome earns tax from its cities. Units cost upkeep, and when the treasury runs dry they desert.
 - Parchment-style hex map of Italy, Sicily, Sardinia, Corsica and the Carthaginian coast, with 12 settlements, provinces and three roads (Via Appia paved, Via Flaminia and the southern Appia dirt).
 - Legio I at Roma: click to select, hover to preview the path and its cost (solid line for this turn, dashed beyond), click to march. Roads are cheaper, winter doubles costs, and the sea is impassable.
 - Four seasons per turn, starting spring 270 BC. End turn with the button or Enter. Esc or right-click deselects.

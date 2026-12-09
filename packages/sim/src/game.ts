@@ -1,6 +1,7 @@
 import { offsetToAxial } from './hex'
 import { moveArmy } from './movement'
 import { updateAllFog } from './fog'
+import { applySeasonEconomy } from './economy'
 import { garrisonDefIds, tierOf } from './city'
 import type { Army, Command, CommandResult, Faction, GameState, MapData, Season, Unit, UnitDef } from './types'
 
@@ -62,7 +63,8 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
   }
 }
 
-function endTurn(state: GameState): GameState {
+function endTurn(base: GameState): GameState {
+  const state = applySeasonEconomy(base)
   const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length]!
   const armies: Record<string, Army> = {}
   for (const [id, a] of Object.entries(state.armies)) armies[id] = { ...a, movementLeft: BASE_MOVEMENT }
