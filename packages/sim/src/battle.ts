@@ -1,4 +1,5 @@
 import type { Stance, Terrain, Tier, Unit, UnitClass, UnitDef } from './types'
+import { nextRandom } from './rng'
 
 export type Slot = 'left' | 'centre' | 'right' | 'missile' | 'reserve'
 export type Phase = 'missile' | 'melee'
@@ -115,4 +116,208 @@ const PANIC: Record<Slot, Slot[]> = {
 /** Slots whose units lose morale when a unit in `slot` routs. */
 export function panicNeighbours(slot: Slot): Slot[] {
   return PANIC[slot]
+}
+
+export interface BattleInput {
+  attacker: Unit[]
+  defender: Unit[]
+  unitDefs: Record<string, UnitDef>
+  stance: Stance
+  terrain: Terrain
+  /** Wall defense added to every defender unit. */
+  wallBonus: number
+  seed: number
+}
+export interface UnitOutcome {
+  /** The unit as it entered the battle. */
+  unit: Unit
+  /** Men left after the aftermath (routed units come back at half strength, dead units at 0). */
+  menAfter: number
+  routed: boolean
+}
+type SideName = 'attacker' | 'defender'
+export type BattleEvent = { round: number; side: SideName; unitId: string } & (
+  | { kind: 'flank'; slot: Slot; target: Slot }
+  | { kind: 'rout' }
+  | { kind: 'ability'; abilityId: string }
+)
+export interface BattleResult {
+  winner: SideName
+  endedBy: 'rout' | 'time' | 'empty'
+  rounds: number
+  attacker: UnitOutcome[]
+  defender: UnitOutcome[]
+  events: BattleEvent[]
+  /** `${defId}:${abilityId}` → number of exchanges in which it applied. */
+  abilityTriggers: Record<string, number>
+  /** Generator state after the battle. */
+  seed: number
+}
+
+interface Fighter {
+  unit: Unit
+  def: UnitDef
+  side: SideName
+  slot: Slot
+  men: number
+  morale: number
+  state: 'fighting' | 'routed' | 'dead'
+  lost: number
+  flanked: boolean
+}
+
+const TARGETS: Record<Exclude<Slot, 'reserve'>, Slot[]> = {
+  left: ['left', 'centre', 'right', 'missile', 'reserve'],
+  right: ['right', 'centre', 'left', 'missile', 'reserve'],
+  centre: ['centre', 'left', 'right', 'missile', 'reserve'],
+  missile: ['centre', 'left', 'right', 'reserve', 'missile'],
+}
+const other = (s: SideName): SideName => (s === 'attacker' ? 'defender' : 'attacker')
+
+export function resolveBattle(input: BattleInput): BattleResult {
+  const { unitDefs, stance, terrain } = input
+  let seed = input.seed
+  const roll = () => {
+    const r = nextRandom(seed)
+    seed = r.seed
+    return r.value
+  }
+  const all: Record<SideName, Fighter[]> = { attacker: [], defender: [] }
+  const lines: Record<SideName, Record<Slot, Fighter[]>> = {
+    attacker: { left: [], centre: [], right: [], missile: [], reserve: [] },
+    defender: { left: [], centre: [], right: [], missile: [], reserve: [] },
+  }
+  for (const side of ['attacker', 'defender'] as const) {
+    const placed = deploy(input[side], unitDefs)
+    for (const slot of SLOTS) {
+      for (const unit of placed[slot]) {
+        const def = unitDefs[unit.defId]!
+        const f: Fighter = { unit, def, side, slot, men: unit.men, morale: def.morale, state: 'fighting', lost: 0, flanked: false }
+        lines[side][slot].push(f)
+      }
+    }
+    for (const unit of input[side]) all[side].push(SLOTS.flatMap(s => lines[side][s]).find(f => f.unit === unit)!)
+  }
+  const events: BattleEvent[] = []
+  const abilityTriggers: Record<string, number> = {}
+  const evented = new Set<string>()
+  const trigger = (f: Fighter, ids: string[], round: number) => {
+    for (const id of ids) {
+      const key = `${f.def.id}:${id}`
+      abilityTriggers[key] = (abilityTriggers[key] ?? 0) + 1
+      if (!evented.has(`${f.unit.id}:${id}`)) {
+        evented.add(`${f.unit.id}:${id}`)
+        events.push({ round, side: f.side, unitId: f.unit.id, kind: 'ability', abilityId: id })
+      }
+    }
+  }
+  const fighting = (side: SideName, slot: Slot) => lines[side][slot].filter(f => f.state === 'fighting')
+  const sideFighting = (side: SideName) => all[side].filter(f => f.state === 'fighting')
+  const outcomes = (side: SideName): UnitOutcome[] => all[side].map(f => ({
+    unit: f.unit, routed: f.state === 'routed', menAfter: f.state === 'routed' ? Math.floor(f.men / 2) : Math.max(0, f.men),
+  }))
+  const finish = (winner: SideName, endedBy: BattleResult['endedBy'], rounds: number): BattleResult =>
+    ({ winner, endedBy, rounds, attacker: outcomes('attacker'), defender: outcomes('defender'), events, abilityTriggers, seed })
+
+  if (input.defender.length === 0) return finish('attacker', 'empty', 0)
+
+  const flanked = new Set<string>()
+  for (let round = 1; round <= MAX_ROUNDS; round++) {
+    // a. Reserve fill.
+    for (const side of ['attacker', 'defender'] as const) {
+      for (const slot of ['centre', 'left', 'right'] as const) {
+        if (fighting(side, slot).length > 0) continue
+        if (slot !== 'centre' && fighting(other(side), slot).length === 0) continue
+        const r = fighting(side, 'reserve')[0]
+        if (!r) continue
+        lines[side].reserve = lines[side].reserve.filter(f => f !== r)
+        r.slot = slot
+        lines[side][slot].push(r)
+      }
+    }
+    // b. Targets.
+    const plans: { f: Fighter; target: Fighter; flank: boolean; phase: Phase }[] = []
+    for (const f of [...all.attacker, ...all.defender]) { f.flanked = false; f.lost = 0 }
+    for (const side of ['attacker', 'defender'] as const) {
+      const enemy = other(side)
+      for (const slot of ['left', 'centre', 'right', 'missile'] as const) {
+        const strikers = fighting(side, slot)
+        if (strikers.length === 0) continue
+        const tslot = TARGETS[slot].find(t => fighting(enemy, t).length > 0)
+        if (!tslot) continue
+        const targets = fighting(enemy, tslot)
+        const flank = slot !== 'missile' && tslot !== slot
+        if (flank && !flanked.has(`${side}:${slot}`)) {
+          flanked.add(`${side}:${slot}`)
+          events.push({ round, side, unitId: strikers[0]!.unit.id, kind: 'flank', slot, target: tslot })
+        }
+        strikers.forEach((f, i) => {
+          const target = targets[i % targets.length]!
+          if (flank) target.flanked = true
+          plans.push({ f, target, flank, phase: slot === 'missile' ? 'missile' : 'melee' })
+        })
+      }
+    }
+    // c, d. Missile phase, then melee phase; kills land after each phase.
+    for (const phase of ['missile', 'melee'] as const) {
+      const hits = new Map<Fighter, number>()
+      for (const p of plans) {
+        if (p.phase !== phase) continue
+        if (phase === 'missile' && p.f.def.missile <= 0) continue
+        const { f, target } = p
+        const ctx = { round, phase, terrain }
+        const r = exchangeKills({
+          attacker: { def: f.def, men: Math.max(0, f.men), flanked: f.flanked },
+          defender: { def: target.def, men: Math.max(0, target.men), flanked: target.flanked },
+          phase, round, stance, attackerSide: f.side, flank: p.flank, terrain,
+          wallBonus: target.side === 'defender' ? input.wallBonus : 0,
+        }, roll())
+        trigger(f, abilityMultiplier(f.def, 'attack', { ...ctx, enemyClass: target.def.class, flanked: f.flanked }).triggered, round)
+        trigger(target, abilityMultiplier(target.def, 'damageTaken', { ...ctx, enemyClass: f.def.class, flanked: target.flanked }).triggered, round)
+        hits.set(target, (hits.get(target) ?? 0) + r.kills)
+      }
+      for (const [t, k] of hits) {
+        const dealt = Math.min(k, Math.max(0, t.men))
+        t.men -= dealt
+        t.lost += dealt
+      }
+    }
+    // e. Morale.
+    for (const side of ['attacker', 'defender'] as const) {
+      const own = sideFighting(side).reduce((s, f) => s + Math.max(0, f.men), 0)
+      const theirs = sideFighting(other(side))
+      const enemyMen = theirs.reduce((s, f) => s + Math.max(0, f.men), 0)
+      const enemyFear = theirs.some(f => f.def.causesFear)
+      for (const f of sideFighting(side)) {
+        const mul = abilityMultiplier(f.def, 'moraleLoss', { round, phase: 'melee', terrain, flanked: f.flanked })
+        trigger(f, mul.triggered, round)
+        f.morale -= moraleLoss(f.lost, f.unit.men, { flanked: f.flanked, outnumbered: own < 0.5 * enemyMen, enemyFear, abilityMul: mul.value })
+      }
+    }
+    // f. Rout, with panic spreading until nothing changes.
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const side of ['attacker', 'defender'] as const) {
+        for (const f of sideFighting(side)) {
+          if (f.men <= 0) {
+            f.state = 'dead'
+            changed = true
+          } else if (f.morale <= 0) {
+            f.state = 'routed'
+            const faster = sideFighting(other(side)).some(e => e.def.speed > f.def.speed)
+            f.men -= Math.floor(f.men * ROUT_LOSS * (faster ? 2 : 1))
+            events.push({ round, side, unitId: f.unit.id, kind: 'rout' })
+            for (const n of panicNeighbours(f.slot)) for (const o of fighting(side, n)) o.morale -= PANIC_MORALE
+            changed = true
+          }
+        }
+      }
+    }
+    // g. End.
+    const aAlive = sideFighting('attacker').length > 0
+    const dAlive = sideFighting('defender').length > 0
+    if (!aAlive || !dAlive) return finish(aAlive ? 'attacker' : 'defender', 'rout', round)
+  }
+  return finish('defender', 'time', MAX_ROUNDS)
 }
