@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Rome now starts small: Roma and three Latin towns. Etruscans, Samnites, Gauls, Greek cities and Messapians hold the rest of Italy, each with its own units and a garrison. Rome starts with 3,000 denarii and Legio I has three units.
 - Recruiting: a city spends gold and population to raise a unit of its own culture (a city can't shrink below its tier's minimum, an army holds 8 units). Disbanding an army next to a friendly city returns half its men.
 - Cities grow each season (faster in spring and summer, slower near the cap) and Rome earns tax from its cities. Units cost upkeep, and when the treasury runs dry they desert.
 - Parchment-style hex map of Italy, Sicily, Sardinia, Corsica and the Carthaginian coast, with 12 settlements, provinces and three roads (Via Appia paved, Via Flaminia and the southern Appia dirt).

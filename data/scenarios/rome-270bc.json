@@ -1,12 +1,17 @@
 {
   "playerFactionId": "romans",
+  "treasury": 3000,
   "factions": [
     { "id": "romans", "name": "Rome", "culture": "roman", "isPlayer": true },
     { "id": "carthage", "name": "Carthage", "culture": "punic", "isPlayer": false },
     { "id": "greek_cities", "name": "Greek cities", "culture": "greek", "isPlayer": false },
-    { "id": "rebels", "name": "Rebels", "culture": "barbarian", "isPlayer": false }
+    { "id": "rebels", "name": "Rebels", "culture": "barbarian", "isPlayer": false },
+    { "id": "etruscans", "name": "Etruscans", "culture": "etruscan", "isPlayer": false },
+    { "id": "samnites", "name": "Samnites", "culture": "italic", "isPlayer": false },
+    { "id": "gauls", "name": "Gauls", "culture": "gallic", "isPlayer": false },
+    { "id": "messapians", "name": "Messapians", "culture": "italic", "isPlayer": false }
   ],
   "armies": [
-    { "id": "legio_i", "name": "Legio I", "factionId": "romans", "col": 23, "row": 31 }
+    { "id": "legio_i", "name": "Legio I", "factionId": "romans", "col": 23, "row": 31, "units": ["velites", "hastati", "hastati"] }
   ]
 }

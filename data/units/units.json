@@ -1,0 +1,18 @@
+[
+  { "id": "velites", "name": "Velites", "culture": "roman", "men": 150, "gold": 150, "upkeep": 15, "minTier": "village" },
+  { "id": "hastati", "name": "Hastati", "culture": "roman", "men": 300, "gold": 400, "upkeep": 30, "minTier": "town" },
+  { "id": "legionaries", "name": "Legionaries", "culture": "roman", "men": 400, "gold": 600, "upkeep": 40, "minTier": "city" },
+  { "id": "equites", "name": "Equites", "culture": "roman", "men": 200, "gold": 600, "upkeep": 50, "minTier": "city" },
+  { "id": "italic_levy", "name": "Italic levy", "culture": "italic", "men": 200, "gold": 150, "upkeep": 15, "minTier": "village" },
+  { "id": "samnite_warriors", "name": "Samnite warriors", "culture": "italic", "men": 300, "gold": 350, "upkeep": 30, "minTier": "town" },
+  { "id": "italic_horse", "name": "Italic horse", "culture": "italic", "men": 150, "gold": 450, "upkeep": 40, "minTier": "city" },
+  { "id": "greek_peltasts", "name": "Greek peltasts", "culture": "greek", "men": 150, "gold": 150, "upkeep": 15, "minTier": "village" },
+  { "id": "greek_hoplites", "name": "Greek hoplites", "culture": "greek", "men": 300, "gold": 400, "upkeep": 30, "minTier": "town" },
+  { "id": "greek_cavalry", "name": "Greek cavalry", "culture": "greek", "men": 150, "gold": 500, "upkeep": 45, "minTier": "city" },
+  { "id": "gallic_skirmishers", "name": "Gallic skirmishers", "culture": "gallic", "men": 150, "gold": 120, "upkeep": 12, "minTier": "village" },
+  { "id": "gallic_warband", "name": "Gallic warband", "culture": "gallic", "men": 350, "gold": 350, "upkeep": 30, "minTier": "town" },
+  { "id": "gallic_horse", "name": "Gallic horse", "culture": "gallic", "men": 150, "gold": 450, "upkeep": 40, "minTier": "city" },
+  { "id": "etruscan_levy", "name": "Etruscan levy", "culture": "etruscan", "men": 200, "gold": 150, "upkeep": 15, "minTier": "village" },
+  { "id": "etruscan_hoplites", "name": "Etruscan hoplites", "culture": "etruscan", "men": 300, "gold": 400, "upkeep": 30, "minTier": "town" },
+  { "id": "etruscan_horse", "name": "Etruscan horse", "culture": "etruscan", "men": 150, "gold": 450, "upkeep": 40, "minTier": "city" }
+]
