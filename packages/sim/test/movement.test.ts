@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest'
 import { offsetToAxial, hexKey } from '../src/hex'
 import { createGame, applyCommand } from '../src/game'
-import { moveCost, findPath, moveArmy } from '../src/movement'
+import { moveCost, findPath, moveArmy, routeFor } from '../src/movement'
 import { parseMap } from '../src/map/parse'
 import type { GameState } from '../src/types'
 import { tinyMap, tinyScenario, tinyUnitDefs } from './fixtures'
@@ -58,10 +58,10 @@ test('moveArmy with zero movement is a no-op error', () => {
   expect(r.state).toBe(g)
 })
 
-test('moveArmy follows road and deducts cost', () => {
+test('moveArmy follows road and deducts cost (stopping next to the Carthaginian town at 5,2)', () => {
   const r = moveArmy(newGame(), 'legio1', at(5, 2))
   expect(r.ok).toBe(true)
-  expect(r.state.armies.legio1).toMatchObject({ hex: at(5, 2), movementLeft: 12 })
+  expect(r.state.armies.legio1).toMatchObject({ hex: at(4, 2), movementLeft: 15 })
 })
 
 test('moveArmy stops at last affordable hex', () => {
@@ -87,4 +87,36 @@ test('moveArmy can leave the road network', () => {
   const r = moveArmy(newGame(), 'legio1', at(1, 4))
   expect(r.ok).toBe(true)
   expect(r.state.armies.legio1!.hex).toEqual(at(1, 4))
+})
+
+const lineGame = (terrain: string, cityCol = 3) => createGame(parseMap(terrain, [
+  { id: 'gal', name: 'Gal', col: cityCol, row: 0, factionId: 'gauls', population: 3000 },
+], []), {
+  playerFactionId: 'romans',
+  factions: [
+    { id: 'romans', name: 'Rome', culture: 'roman', isPlayer: true },
+    { id: 'gauls', name: 'Gauls', culture: 'gallic', isPlayer: false },
+  ],
+  armies: [{ id: 'legio', name: 'Legio', factionId: 'romans', col: 0, row: 0 }],
+})
+
+test('moving onto an enemy city stops next to it', () => {
+  const g = lineGame('.......\n')
+  expect(routeFor(g, 'legio', at(3, 0))!.path).toEqual([at(1, 0), at(2, 0)])
+  const r = moveArmy(g, 'legio', at(3, 0))
+  expect(r.ok).toBe(true)
+  expect(r.state.armies.legio!.hex).toEqual(at(2, 0))
+  const again = moveArmy(r.state, 'legio', at(3, 0))
+  expect(again).toEqual({ ok: true, state: r.state })
+})
+
+test('a path never passes through an enemy city', () => {
+  const g = lineGame('.......\n')
+  const moved = moveArmy(g, 'legio', at(2, 0)).state
+  const r = moveArmy(moved, 'legio', at(5, 0))
+  expect(r.ok).toBe(false)
+  if (!r.ok) expect(r.error).toBe("Can't reach there")
+  const wide = lineGame('.......\n.......\n')
+  const route = routeFor(wide, 'legio', at(5, 0))!
+  expect(route.path.map(hexKey)).not.toContain(hexKey(at(3, 0)))
 })

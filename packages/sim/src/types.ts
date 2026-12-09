@@ -1,4 +1,5 @@
 import type { Hex, HexKey } from './hex'
+import type { BattleReport } from './battleReport'
 
 export type Terrain = 'water' | 'plains' | 'forest' | 'hills' | 'marsh' | 'mountains'
 export type RoadTier = 'dirt' | 'paved' | 'highway'
@@ -83,4 +84,8 @@ export type Command =
   | { type: 'endTurn' }
   | { type: 'recruit'; settlementId: string; unitDefId: string; armyId?: string }
   | { type: 'disband'; armyId: string }
-export type CommandResult = { ok: true; state: GameState } | { ok: false; state: GameState; error: string }
+  | { type: 'assault'; armyId: string; settlementId: string; stance: Stance }
+  | { type: 'withdraw'; armyId: string; settlementId: string }
+export type CommandResult =
+  | { ok: true; state: GameState; /** Set when the command fought a battle. */ battle?: BattleReport }
+  | { ok: false; state: GameState; error: string }

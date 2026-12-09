@@ -37,8 +37,8 @@ function roadStepCost(state: GameState, from: Hex, to: Hex): number | null {
   return best
 }
 
-/** A* search. `path` excludes `from` and includes `to`. */
-export function findPath(state: GameState, from: Hex, to: Hex): { path: Hex[]; cost: number } | null {
+/** A* search. `path` excludes `from` and includes `to`. With `factionId`, other factions' settlement hexes are impassable unless they are `to`. */
+export function findPath(state: GameState, from: Hex, to: Hex, factionId?: string): { path: Hex[]; cost: number } | null {
   const goal = hexKey(to)
   const start = hexKey(from)
   if (start === goal) return { path: [], cost: 0 }
@@ -49,6 +49,8 @@ export function findPath(state: GameState, from: Hex, to: Hex): { path: Hex[]; c
   const cameFrom: Record<HexKey, HexKey> = {}
   const open: { key: HexKey; f: number }[] = [{ key: start, f: hexDistance(from, to) }]
   const closed = new Set<HexKey>()
+  const blocked = new Set<HexKey>(
+    factionId === undefined ? [] : state.map.settlements.filter(s => s.factionId !== factionId).map(s => hexKey(s.hex)).filter(k => k !== goal))
 
   while (open.length > 0) {
     let bi = 0
@@ -64,7 +66,7 @@ export function findPath(state: GameState, from: Hex, to: Hex): { path: Hex[]; c
     const cur = parseHexKey(key)
     for (const n of neighbors(cur)) {
       const nk = hexKey(n)
-      if (closed.has(nk)) continue
+      if (closed.has(nk) || blocked.has(nk)) continue
       const c = moveCost(state, cur, n)
       if (c === null) continue
       const ng = g[key]! + c
@@ -78,11 +80,29 @@ export function findPath(state: GameState, from: Hex, to: Hex): { path: Hex[]; c
   return null
 }
 
+/** The army's route to `to`. A foreign settlement can't be entered by moving: the route stops next to it. */
+export function routeFor(state: GameState, armyId: string, to: Hex): { path: Hex[]; cost: number } | null {
+  const army = state.armies[armyId]
+  if (!army) return null
+  const route = findPath(state, army.hex, to, army.factionId)
+  if (!route) return null
+  if (!isForeignSettlement(state, to, army.factionId) || route.path.length === 0) return route
+  const path = route.path.slice(0, -1)
+  const before = path.length > 0 ? path[path.length - 1]! : army.hex
+  return { path, cost: route.cost - moveCost(state, before, to)! }
+}
+
+export function isForeignSettlement(state: GameState, hex: Hex, factionId: string): boolean {
+  const k = hexKey(hex)
+  return state.map.settlements.some(s => s.factionId !== factionId && hexKey(s.hex) === k)
+}
+
 export function moveArmy(state: GameState, armyId: string, to: Hex): CommandResult {
   const army = state.armies[armyId]
   if (!army) return { ok: false, state, error: 'No such army' }
-  const route = findPath(state, army.hex, to)
+  const route = routeFor(state, armyId, to)
   if (!route) return { ok: false, state, error: "Can't reach there" }
+  if (route.path.length === 0 && isForeignSettlement(state, to, army.factionId)) return { ok: true, state }
 
   let next = state
   let moved = 0

@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Armies can assault independent cities. Marching onto an enemy city stops next to it; the battle between deployed lines is seeded, and a win captures the city (it keeps 85% of its people, its garrison is gone). Withdrawing falls back away from the city with the movement left.
 - Click a city to see its tier, people, garrison and, if it's yours, recruit units. Click your army to see its units and disband it. A city out of sight says "Out of sight".
 - City icons grow with the city's tier and get a wall ring from town up. The HUD shows the treasury and this season's net income.
 - Rome now starts small: Roma and three Latin towns. Etruscans, Samnites, Gauls, Greek cities and Messapians hold the rest of Italy, each with its own units and a garrison. Rome starts with 3,000 denarii and Legio I has three units.

@@ -3,6 +3,7 @@ import { moveArmy } from './movement'
 import { updateAllFog } from './fog'
 import { applySeasonEconomy } from './economy'
 import { disband, recruit } from './recruit'
+import { assault, withdraw } from './assault'
 import { garrisonDefIds, tierOf } from './city'
 import type { Army, Command, CommandResult, Faction, GameState, MapData, Season, Unit, UnitDef } from './types'
 
@@ -68,6 +69,10 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
       return recruit(state, cmd.settlementId, cmd.unitDefId, cmd.armyId)
     case 'disband':
       return disband(state, cmd.armyId)
+    case 'assault':
+      return assault(state, cmd.armyId, cmd.settlementId, cmd.stance)
+    case 'withdraw':
+      return withdraw(state, cmd.armyId, cmd.settlementId)
   }
 }
 
