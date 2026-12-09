@@ -6,9 +6,9 @@ export type Phase = 'missile' | 'melee'
 export const SLOTS: Slot[] = ['left', 'centre', 'right', 'missile', 'reserve']
 
 export const MAX_ROUNDS = 12
-export const KILL_SCALE = 4
-/** Roll factor is 0.85 + ROLL_SPREAD × roll. */
-export const ROLL_SPREAD = 0.3
+export const KILL_SCALE = 1.25
+/** Roll factor is 1 − ROLL_SPREAD/2 + ROLL_SPREAD × roll (centred on 1). */
+export const ROLL_SPREAD = 0.6
 export const FLANK_DAMAGE = 1.3
 export const STANCE_DAMAGE: Record<Stance, number> = { attack: 1.15, hold: 0.8 }
 /** Extra damage for the attacking side in round 1 with stance attack. */
@@ -19,6 +19,8 @@ export const OUTNUMBERED_MORALE = 5
 export const FEAR_MORALE = 5
 export const ROUT_LOSS = 0.2
 export const PANIC_MORALE = 15
+/** Each unit starts at morale × (1 − MORALE_SPREAD/2 + MORALE_SPREAD × roll). */
+export const MORALE_SPREAD = 0.5
 export const WALL_DEFENSE: Record<Tier, number> = { village: 0, town: 2, city: 3, large_city: 4, metropolis: 5 }
 
 type Table = Partial<Record<UnitClass, Partial<Record<UnitClass, number>>>>
@@ -36,18 +38,26 @@ export function matchup(phase: Phase, a: UnitClass, d: UnitClass): number {
   return (phase === 'missile' ? MISSILE_MATCHUP : MELEE_MATCHUP)[a]?.[d] ?? 1
 }
 
-/** Cavalry alternate left and right; heavy infantry and spears hold the centre; missiles stand behind; light infantry is the reserve. */
+/** Light infantry joins the centre until it holds this many units; the rest is the reserve. */
+export const MIN_CENTRE = 2
+
+/**
+ * Cavalry alternate left and right; heavy infantry and spears hold the centre; missiles stand behind.
+ * Light infantry fills the centre up to MIN_CENTRE units, and the rest waits in reserve.
+ */
 export function deploy(units: Unit[], defs: Record<string, UnitDef>): Record<Slot, Unit[]> {
   const out: Record<Slot, Unit[]> = { left: [], centre: [], right: [], missile: [], reserve: [] }
+  const light: Unit[] = []
   let cavalry = 0
   for (const u of units) {
     switch (defs[u.defId]!.class) {
       case 'cavalry': out[cavalry++ % 2 === 0 ? 'left' : 'right'].push(u); break
       case 'heavy_infantry': case 'spear': out.centre.push(u); break
       case 'missile': out.missile.push(u); break
-      case 'light_infantry': out.reserve.push(u); break
+      case 'light_infantry': light.push(u); break
     }
   }
+  for (const u of light) (out.centre.length < MIN_CENTRE ? out.centre : out.reserve).push(u)
   return out
 }
 
@@ -99,7 +109,7 @@ export function exchangeKills(x: Exchange, roll: number): { kills: number; trigg
   const raw = KILL_SCALE * (x.attacker.men / 100) * power * matchup(x.phase, a.class, d.class) * STANCE_DAMAGE[x.stance]
     * (x.round === 1 && x.attackerSide === 'attacker' && x.stance === 'attack' ? ATTACK_FIRST_ROUND : 1)
     * (x.flank ? FLANK_DAMAGE : 1) * atk.value
-    * 10 / (10 + d.defense + x.wallBonus) * taken.value * (0.85 + ROLL_SPREAD * roll)
+    * 10 / (10 + d.defense + x.wallBonus) * taken.value * (1 - ROLL_SPREAD / 2 + ROLL_SPREAD * roll)
   const triggered = [...atk.triggered, ...taken.triggered.filter(t => !atk.triggered.includes(t))]
   return { kills: Math.min(x.defender.men, Math.round(raw)), triggered }
 }
@@ -182,6 +192,12 @@ export function resolveBattle(input: BattleInput): BattleResult {
     seed = r.seed
     return r.value
   }
+  const events: BattleEvent[] = []
+  const abilityTriggers: Record<string, number> = {}
+  if (input.defender.length === 0) {
+    const whole = input.attacker.map(unit => ({ unit, menAfter: unit.men, routed: false }))
+    return { winner: 'attacker', endedBy: 'empty', rounds: 0, attacker: whole, defender: [], events, abilityTriggers, seed }
+  }
   const all: Record<SideName, Fighter[]> = { attacker: [], defender: [] }
   const lines: Record<SideName, Record<Slot, Fighter[]>> = {
     attacker: { left: [], centre: [], right: [], missile: [], reserve: [] },
@@ -192,14 +208,13 @@ export function resolveBattle(input: BattleInput): BattleResult {
     for (const slot of SLOTS) {
       for (const unit of placed[slot]) {
         const def = unitDefs[unit.defId]!
-        const f: Fighter = { unit, def, side, slot, men: unit.men, morale: def.morale, state: 'fighting', lost: 0, flanked: false }
+        const morale = def.morale * (1 - MORALE_SPREAD / 2 + MORALE_SPREAD * roll())
+        const f: Fighter = { unit, def, side, slot, men: unit.men, morale, state: 'fighting', lost: 0, flanked: false }
         lines[side][slot].push(f)
       }
     }
     for (const unit of input[side]) all[side].push(SLOTS.flatMap(s => lines[side][s]).find(f => f.unit === unit)!)
   }
-  const events: BattleEvent[] = []
-  const abilityTriggers: Record<string, number> = {}
   const evented = new Set<string>()
   const trigger = (f: Fighter, ids: string[], round: number) => {
     for (const id of ids) {
@@ -219,7 +234,6 @@ export function resolveBattle(input: BattleInput): BattleResult {
   const finish = (winner: SideName, endedBy: BattleResult['endedBy'], rounds: number): BattleResult =>
     ({ winner, endedBy, rounds, attacker: outcomes('attacker'), defender: outcomes('defender'), events, abilityTriggers, seed })
 
-  if (input.defender.length === 0) return finish('attacker', 'empty', 0)
 
   const flanked = new Set<string>()
   for (let round = 1; round <= MAX_ROUNDS; round++) {

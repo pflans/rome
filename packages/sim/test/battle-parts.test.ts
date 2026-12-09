@@ -69,11 +69,11 @@ const ex = (o: Partial<Exchange> = {}): Exchange => ({
 })
 
 test('exchangeKills follows the formula', () => {
-  expect(exchangeKills(ex(), 0.5).kills).toBe(38)
-  expect(exchangeKills(ex({ stance: 'attack' }), 0.5).kills).toBe(55)
-  expect(exchangeKills(ex({ stance: 'attack', round: 1 }), 0.5).kills).toBe(69)
-  expect(exchangeKills(ex({ wallBonus: 5 }), 0.5).kills).toBe(29)
-  expect(exchangeKills(ex({ flank: true }), 0.5).kills).toBe(50)
+  expect(exchangeKills(ex(), 0.5).kills).toBe(12)
+  expect(exchangeKills(ex({ stance: 'attack' }), 0.5).kills).toBe(17)
+  expect(exchangeKills(ex({ stance: 'attack', round: 1 }), 0.5).kills).toBe(22)
+  expect(exchangeKills(ex({ wallBonus: 5 }), 0.5).kills).toBe(9)
+  expect(exchangeKills(ex({ flank: true }), 0.5).kills).toBe(16)
   expect(exchangeKills(ex({ defender: { def: defs.heavy!, men: 10, flanked: false } }), 0.5).kills).toBe(10)
 })
 
@@ -90,4 +90,19 @@ test('panicNeighbours', () => {
   expect(panicNeighbours('right')).toEqual(['right', 'centre'])
   expect(panicNeighbours('missile')).toEqual(['centre', 'missile'])
   expect(panicNeighbours('reserve')).toEqual(['reserve'])
+})
+
+test('light infantry fills the centre up to two units, the rest is reserve', () => {
+  const ids = (us: Unit[]) => us.map(x => x.id)
+  const lights = deploy([u('l1', 'light'), u('l2', 'light'), u('l3', 'light')], defs)
+  expect(ids(lights.centre)).toEqual(['l1', 'l2'])
+  expect(ids(lights.reserve)).toEqual(['l3'])
+  const mixed = deploy([u('l1', 'light'), u('h', 'heavy'), u('l2', 'light')], defs)
+  expect(ids(mixed.centre)).toEqual(['h', 'l1'])
+  expect(ids(mixed.reserve)).toEqual(['l2'])
+})
+
+test('exchangeKills roll spread is centred on 1', () => {
+  expect(exchangeKills(ex(), 0).kills).toBeLessThan(12)
+  expect(exchangeKills(ex(), 0.999).kills).toBeGreaterThan(12)
 })

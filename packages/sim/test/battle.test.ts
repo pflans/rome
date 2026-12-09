@@ -17,7 +17,7 @@ const defs: Record<string, UnitDef> = {
   stubborn: def('stubborn', 'heavy_infantry', { morale: 9999, strength: 0.01 }),
   wall: def('wall', 'heavy_infantry', { morale: 9999, strength: 1 }),
   timid: def('timid', 'heavy_infantry', { morale: 1 }),
-  shaky: def('shaky', 'heavy_infantry', { morale: 15 }),
+  shaky: def('shaky', 'heavy_infantry', { morale: 12 }),
   archer: def('archer', 'missile', { missile: 5 }),
   noshot: def('noshot', 'missile', { missile: 0 }),
   spear: def('spear', 'spear', { abilities: [phalanx] }),
@@ -99,4 +99,13 @@ test('walls reduce attacker kills', () => {
   const open = resolveBattle(input(a, d, { stance: 'hold' }))
   const walled = resolveBattle(input(a, d, { stance: 'hold', wallBonus: 5 }))
   expect(walled.defender[0]!.menAfter).toBeGreaterThan(open.defender[0]!.menAfter)
+})
+
+test('starting morale varies with the seed', () => {
+  const a = units('heavy', 'heavy'), d = units('heavy', 'heavy')
+  const rounds = new Set([1, 2, 3, 4, 5, 6, 7, 8].map(seed => {
+    const r = resolveBattle(input(a, d, { seed }))
+    return `${r.winner}:${r.rounds}`
+  }))
+  expect(rounds.size).toBeGreaterThan(1)
 })

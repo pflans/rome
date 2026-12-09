@@ -38,6 +38,6 @@ export function taxFor(population: number, season: Season): number {
 export function garrisonDefIds(culture: string, tier: Tier, defs: UnitDef[]): string[] {
   const roster = defs.filter(d => d.culture === culture)
   if (roster.length === 0) return []
-  const count = TIER_ORDER.indexOf(tier) + 1
+  const count = TIER_ORDER.indexOf(tier) + 2
   return Array.from({ length: count }, (_, i) => roster[i % roster.length]!.id)
 }

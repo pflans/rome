@@ -42,7 +42,7 @@ test('recruit rows say why a unit is blocked', () => {
 test('a visible independent city shows population, tier and garrison but no recruiting', () => {
   const info = cityInfo(state(), 'near')!
   expect(info).toMatchObject({ ownerName: 'Gauls', culture: 'gallic', tier: 'town', population: 3000, recruit: null })
-  expect(info.garrison).toEqual([{ name: 'Warband', men: 300 }, { name: 'Horse', men: 300 }])
+  expect(info.garrison).toEqual([{ name: 'Warband', men: 300 }, { name: 'Horse', men: 300 }, { name: 'Warband', men: 300 }])
 })
 
 test('an independent city out of sight gives nothing', () => {

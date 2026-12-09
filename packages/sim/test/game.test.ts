@@ -49,6 +49,7 @@ test('independent city gets a garrison by tier and culture', () => {
   expect(g.map.settlements[0]!.garrison).toEqual([
     { id: 'u1', defId: 'warband', men: 200 },
     { id: 'u2', defId: 'horse', men: 100 },
+    { id: 'u3', defId: 'warband', men: 200 },
   ])
 })
 

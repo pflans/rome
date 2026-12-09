@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Independent cities hold one more unit than before (a town now has three), so Legio I alone takes most towns but not every one, and not Capua.
 - Armies can assault independent cities. Marching onto an enemy city stops next to it; the battle between deployed lines is seeded, and a win captures the city (it keeps 85% of its people, its garrison is gone). Withdrawing falls back away from the city with the movement left.
 - Click a city to see its tier, people, garrison and, if it's yours, recruit units. Click your army to see its units and disband it. A city out of sight says "Out of sight".
 - City icons grow with the city's tier and get a wall ring from town up. The HUD shows the treasury and this season's net income.

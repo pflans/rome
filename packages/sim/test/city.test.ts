@@ -40,9 +40,9 @@ test('taxFor', () => {
   expect(taxFor(20000, 'autumn')).toBe(600)
 })
 
-test('garrisonDefIds cycles the culture roster, one more unit per tier', () => {
+test('garrisonDefIds cycles the culture roster: two units for a village, one more per tier', () => {
   const defs = [def('a', 'gallic'), def('b', 'gallic'), def('x', 'greek')]
-  expect(garrisonDefIds('gallic', 'city', defs)).toEqual(['a', 'b', 'a'])
-  expect(garrisonDefIds('gallic', 'village', defs)).toEqual(['a'])
+  expect(garrisonDefIds('gallic', 'city', defs)).toEqual(['a', 'b', 'a', 'b'])
+  expect(garrisonDefIds('gallic', 'village', defs)).toEqual(['a', 'b'])
   expect(garrisonDefIds('punic', 'city', defs)).toEqual([])
 })
