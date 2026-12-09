@@ -3,11 +3,11 @@ import { createGame, applyCommand } from '../src/game'
 import { seasonIncome, seasonUpkeep } from '../src/economy'
 import { parseMap } from '../src/map/parse'
 import type { GameState, UnitDef } from '../src/types'
-import { deepFreeze } from './fixtures'
+import { deepFreeze, COMBAT } from './fixtures'
 
 const defs: UnitDef[] = [
-  { id: 'hastati', name: 'Hastati', culture: 'roman', men: 300, gold: 400, upkeep: 30, minTier: 'town' },
-  { id: 'gaul', name: 'Gaul', culture: 'gallic', men: 100, gold: 100, upkeep: 10, minTier: 'village' },
+  { id: 'hastati', name: 'Hastati', culture: 'roman', men: 300, gold: 400, upkeep: 30, minTier: 'town', ...COMBAT },
+  { id: 'gaul', name: 'Gaul', culture: 'gallic', men: 100, gold: 100, upkeep: 10, minTier: 'village', ...COMBAT },
 ]
 const factions = [
   { id: 'romans', name: 'Rome', culture: 'roman', isPlayer: true },

@@ -2,7 +2,7 @@ import { test, expect } from 'vitest'
 import { createGame, applyCommand, BASE_MOVEMENT } from '../src/game'
 import type { GameState } from '../src/types'
 import { parseMap } from '../src/map/parse'
-import { tinyMap, tinyScenario, tinyUnitDefs, deepFreeze } from './fixtures'
+import { tinyMap, tinyScenario, tinyUnitDefs, deepFreeze, COMBAT } from './fixtures'
 
 const newGame = () => createGame(tinyMap(), tinyScenario, tinyUnitDefs)
 const endTurn = (s: GameState) => {
@@ -13,11 +13,11 @@ const endTurn = (s: GameState) => {
 
 test('new game starts spring 270 BC turn 0', () => {
   const g = newGame()
-  expect(g).toMatchObject({ version: 2, turn: 0, year: -270, season: 'spring', playerFactionId: 'romans' })
+  expect(g).toMatchObject({ version: 3, turn: 0, year: -270, season: 'spring', playerFactionId: 'romans' })
   expect(g.armies.legio1).toMatchObject({ id: 'legio1', name: 'Legio I', factionId: 'romans', hex: { q: 0, r: 2 }, movementLeft: BASE_MOVEMENT })
 })
 
-test('new game is version 2 with treasury and unit definitions', () => {
+test('new game has treasury and unit definitions', () => {
   const g = newGame()
   expect(g.treasury).toBe(1000)
   expect(g.unitDefs.hastati).toEqual(tinyUnitDefs[0])
@@ -33,8 +33,8 @@ test('scenario army units become unit instances', () => {
 })
 
 const gallicDefs = [
-  { id: 'warband', name: 'Warband', culture: 'gallic', men: 200, gold: 100, upkeep: 10, minTier: 'village' as const },
-  { id: 'horse', name: 'Horse', culture: 'gallic', men: 100, gold: 200, upkeep: 20, minTier: 'town' as const },
+  { id: 'warband', name: 'Warband', culture: 'gallic', men: 200, gold: 100, upkeep: 10, minTier: 'village' as const, ...COMBAT },
+  { id: 'horse', name: 'Horse', culture: 'gallic', men: 100, gold: 200, upkeep: 20, minTier: 'town' as const, ...COMBAT },
 ]
 const gallicTown = (owner: string) => createGame(
   parseMap('....\n....\n', [{ id: 't', name: 'T', col: 1, row: 0, factionId: owner, population: 3000 }], []),
@@ -75,4 +75,11 @@ test('applyCommand does not mutate input', () => {
   const before = structuredClone(g)
   endTurn(g)
   expect(g).toEqual(before)
+})
+
+test('new game is version 3 with a seed', () => {
+  const g = newGame()
+  expect(g.version).toBe(3)
+  expect(g.rngSeed).toBe(1)
+  expect(createGame(tinyMap(), { ...tinyScenario, seed: 42 }, tinyUnitDefs).rngSeed).toBe(42)
 })

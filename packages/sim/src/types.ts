@@ -4,6 +4,23 @@ export type Terrain = 'water' | 'plains' | 'forest' | 'hills' | 'marsh' | 'mount
 export type RoadTier = 'dirt' | 'paved' | 'highway'
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 export type Tier = 'village' | 'town' | 'city' | 'large_city' | 'metropolis'
+export type UnitClass = 'light_infantry' | 'heavy_infantry' | 'spear' | 'missile' | 'cavalry'
+export interface AbilityCondition {
+  /** Inclusive round range. */
+  rounds?: [number, number]
+  phase?: 'missile' | 'melee'
+  enemyClass?: UnitClass[]
+  terrain?: Terrain[]
+  flanked?: boolean
+}
+export interface AbilityModifier { when: AbilityCondition; attack?: number; damageTaken?: number; moraleLoss?: number }
+export interface Ability {
+  id: string
+  name: string
+  /** Report line; "{unit}" is replaced by the unit name. */
+  story: string
+  modifiers: AbilityModifier[]
+}
 export interface UnitDef {
   id: string
   name: string
@@ -12,6 +29,15 @@ export interface UnitDef {
   gold: number
   upkeep: number
   minTier: Tier
+  class: UnitClass
+  strength: number
+  defense: number
+  charge: number
+  missile: number
+  morale: number
+  speed: number
+  causesFear?: boolean
+  abilities?: Ability[]
 }
 export interface Unit { id: string; defId: string; men: number }
 export type FogState = 'unexplored' | 'explored' | 'visible'
@@ -32,7 +58,7 @@ export interface MapData {
 export interface Faction { id: string; name: string; culture: string; isPlayer: boolean }
 export interface Army { id: string; name: string; factionId: string; hex: Hex; movementLeft: number; units: Unit[] }
 export interface GameState {
-  version: 2
+  version: 3
   turn: number
   year: number
   season: Season
@@ -41,6 +67,8 @@ export interface GameState {
   treasury: number
   /** Next number for generated unit and army ids. */
   nextId: number
+  /** State of the seeded generator; every battle advances it. */
+  rngSeed: number
   unitDefs: Record<string, UnitDef>
   map: MapData
   factions: Faction[]

@@ -4,14 +4,14 @@ import { ARMY_MAX_UNITS } from '../src/city'
 import { offsetToAxial } from '../src/hex'
 import { parseMap } from '../src/map/parse'
 import type { Command, GameState, UnitDef } from '../src/types'
-import { deepFreeze } from './fixtures'
+import { deepFreeze, COMBAT } from './fixtures'
 
 const d = (o: Partial<UnitDef> & { id: string }): UnitDef =>
-  ({ name: o.id, culture: 'roman', men: 500, gold: 400, upkeep: 40, minTier: 'town', ...o })
+  ({ name: o.id, culture: 'roman', men: 500, gold: 400, upkeep: 40, minTier: 'town', ...COMBAT, ...o })
 const defs: UnitDef[] = [
   d({ id: 'legion' }),
-  d({ id: 'elite', men: 100, gold: 100, minTier: 'city' }),
-  d({ id: 'levy', gold: 50, minTier: 'village' }),
+  d({ id: 'elite', men: 100, gold: 100, minTier: 'city', ...COMBAT }),
+  d({ id: 'levy', gold: 50, minTier: 'village', ...COMBAT }),
   d({ id: 'hoplite', culture: 'greek' }),
 ]
 const factions = [

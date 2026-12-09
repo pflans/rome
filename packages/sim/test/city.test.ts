@@ -1,8 +1,9 @@
 import { test, expect } from 'vitest'
 import { tierOf, hasWalls, growPopulation, taxFor, garrisonDefIds, POPULATION_CAP } from '../src/city'
 import type { Season, UnitDef } from '../src/types'
+import { COMBAT } from './fixtures'
 
-const def = (id: string, culture: string): UnitDef => ({ id, name: id, culture, men: 100, gold: 100, upkeep: 10, minTier: 'village' })
+const def = (id: string, culture: string): UnitDef => ({ id, name: id, culture, men: 100, gold: 100, upkeep: 10, minTier: 'village', ...COMBAT })
 
 test('tierOf boundaries', () => {
   expect([1999, 2000, 5999, 6000, 11999, 12000, 19999, 20000].map(tierOf)).toEqual([

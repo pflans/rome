@@ -97,3 +97,22 @@ test('no land path from Roma to Carthago or Sicily', () => {
   expect(findPath(game, town('roma'), town('carthago'))).toBeNull()
   expect(findPath(game, town('roma'), town('messana'))).toBeNull()
 })
+
+test('every unit has a class and combat stats', () => {
+  const classes = ['light_infantry', 'heavy_infantry', 'spear', 'missile', 'cavalry']
+  for (const u of units) {
+    expect(classes, u.id).toContain(u.class)
+    for (const k of ['strength', 'defense', 'morale', 'speed'] as const) expect(u[k], `${u.id}.${k}`).toBeGreaterThan(0)
+    for (const k of ['charge', 'missile'] as const) expect(u[k], `${u.id}.${k}`).toBeGreaterThanOrEqual(0)
+  }
+})
+
+test('abilities named in the spec exist', () => {
+  const has = (unit: string, ability: string) =>
+    expect(units.find(u => u.id === unit)?.abilities?.map(a => a.id), unit).toContain(ability)
+  has('legionaries', 'testudo')
+  has('greek_hoplites', 'phalanx')
+  has('etruscan_hoplites', 'phalanx')
+  has('gallic_warband', 'warcry')
+  has('samnite_warriors', 'hill_fighters')
+})

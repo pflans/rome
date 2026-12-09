@@ -2,8 +2,10 @@ import { test, expect } from 'vitest'
 import { createGame, hexKey, offsetToAxial, parseMap, type GameState, type UnitDef } from 'sim'
 import { cityInfo } from '../src/ui/cityInfo'
 
+const COMBAT = { class: 'heavy_infantry', strength: 5, defense: 5, charge: 0, missile: 0, morale: 60, speed: 4 } as const
+
 const d = (o: Partial<UnitDef> & { id: string }): UnitDef =>
-  ({ name: o.id, culture: 'roman', men: 300, gold: 400, upkeep: 30, minTier: 'town', ...o })
+  ({ name: o.id, culture: 'roman', men: 300, gold: 400, upkeep: 30, minTier: 'town', ...COMBAT, ...o })
 const defs: UnitDef[] = [
   d({ id: 'legion', name: 'Legion' }),
   d({ id: 'warband', name: 'Warband', culture: 'gallic' }),

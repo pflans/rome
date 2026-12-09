@@ -14,6 +14,8 @@ export interface Scenario {
   playerFactionId: string
   /** Starting gold for the player faction (default 0). */
   treasury?: number
+  /** Seed for the battle generator (default 1). */
+  seed?: number
   factions: Faction[]
   /** `units` are unit definition ids (default none). */
   armies: Array<{ id: string; name: string; factionId: string; col: number; row: number; units?: string[] }>
@@ -40,13 +42,14 @@ export function createGame(map: MapData, scenario: Scenario, unitDefs: UnitDef[]
   const fog: GameState['fog'] = {}
   for (const f of scenario.factions) fog[f.id] = {}
   return updateAllFog({
-    version: 2,
+    version: 3,
     turn: 0,
     year: START_YEAR,
     season: 'spring',
     playerFactionId: scenario.playerFactionId,
     treasury: scenario.treasury ?? 0,
     nextId,
+    rngSeed: scenario.seed ?? 1,
     unitDefs: defs,
     map: { ...map, settlements },
     factions: scenario.factions,

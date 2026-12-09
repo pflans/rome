@@ -10,9 +10,12 @@ export function tinyMap() {
   return parseMap(read('terrain.txt'), JSON.parse(read('settlements.json')), JSON.parse(read('roads.json')))
 }
 
+/** Neutral combat stats for test unit definitions. */
+export const COMBAT = { class: 'heavy_infantry', strength: 5, defense: 5, charge: 0, missile: 0, morale: 60, speed: 4 } as const
+
 export const tinyUnitDefs: UnitDef[] = [
-  { id: 'hastati', name: 'Hastati', culture: 'roman', men: 300, gold: 400, upkeep: 30, minTier: 'town' },
-  { id: 'velites', name: 'Velites', culture: 'roman', men: 150, gold: 150, upkeep: 15, minTier: 'village' },
+  { id: 'hastati', name: 'Hastati', culture: 'roman', men: 300, gold: 400, upkeep: 30, minTier: 'town', ...COMBAT },
+  { id: 'velites', name: 'Velites', culture: 'roman', men: 150, gold: 150, upkeep: 15, minTier: 'village', ...COMBAT },
 ]
 
 export const tinyScenario = {

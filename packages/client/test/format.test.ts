@@ -2,7 +2,9 @@ import { test, expect } from 'vitest'
 import { createGame, parseMap, type UnitDef } from 'sim'
 import { treasuryLine } from '../src/ui/format'
 
-const defs: UnitDef[] = [{ id: 'hastati', name: 'Hastati', culture: 'roman', men: 300, gold: 400, upkeep: 30, minTier: 'town' }]
+const COMBAT = { class: 'heavy_infantry', strength: 5, defense: 5, charge: 0, missile: 0, morale: 60, speed: 4 } as const
+
+const defs: UnitDef[] = [{ id: 'hastati', name: 'Hastati', culture: 'roman', men: 300, gold: 400, upkeep: 30, minTier: 'town', ...COMBAT }]
 const state = (o: { city: boolean; units: string[]; treasury: number }) => createGame(
   parseMap('....\n', o.city ? [{ id: 'r', name: 'R', col: 0, row: 0, factionId: 'romans', population: 10000 }] : [], []),
   {
