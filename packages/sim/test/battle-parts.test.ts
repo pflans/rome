@@ -49,7 +49,7 @@ test('abilityMultiplier', () => {
   const ctx = { round: 2, phase: 'melee' as const, terrain: 'plains' as const, flanked: false }
   const hop = def('hop', 'spear', { abilities: [phalanx] })
   expect(abilityMultiplier(hop, 'attack', ctx)).toEqual({ value: 1.3, triggered: ['phalanx'] })
-  expect(abilityMultiplier(hop, 'damageTaken', { ...ctx, flanked: true })).toEqual({ value: 1.5, triggered: ['phalanx'] })
+  expect(abilityMultiplier(hop, 'damageTaken', { ...ctx, flanked: true })).toEqual({ value: 1.5, triggered: [] })
   expect(abilityMultiplier(hop, 'attack', { ...ctx, flanked: true })).toEqual({ value: 1, triggered: [] })
   const war = def('war', 'light_infantry', { abilities: [warcry] })
   expect(abilityMultiplier(war, 'attack', ctx)).toEqual({ value: 1, triggered: [] })
@@ -105,4 +105,17 @@ test('light infantry fills the centre up to two units, the rest is reserve', () 
 test('exchangeKills roll spread is centred on 1', () => {
   expect(exchangeKills(ex(), 0).kills).toBeLessThan(12)
   expect(exchangeKills(ex(), 0.999).kills).toBeGreaterThan(12)
+})
+
+test('only modifiers that help the unit count as the ability triggering', () => {
+  const ctx = { round: 5, phase: 'melee' as const, terrain: 'plains' as const, flanked: false }
+  const testudo: Ability = { id: 'testudo', name: 'Testudo', story: '', modifiers: [
+    { when: { phase: 'missile' }, damageTaken: 0.3 }, { when: { phase: 'melee' }, attack: 0.9 }] }
+  const leg = def('leg', 'heavy_infantry', { abilities: [testudo] })
+  expect(abilityMultiplier(leg, 'attack', ctx)).toEqual({ value: 0.9, triggered: [] })
+  expect(abilityMultiplier(leg, 'damageTaken', { ...ctx, phase: 'missile' })).toEqual({ value: 0.3, triggered: ['testudo'] })
+  const war = def('war', 'light_infantry', { abilities: [warcry] })
+  expect(abilityMultiplier(war, 'attack', ctx)).toEqual({ value: 0.85, triggered: [] })
+  const calm: Ability = { id: 'calm', name: 'Calm', story: '', modifiers: [{ when: {}, moraleLoss: 0.5 }] }
+  expect(abilityMultiplier(def('c', 'spear', { abilities: [calm] }), 'moraleLoss', ctx).triggered).toEqual(['calm'])
 })

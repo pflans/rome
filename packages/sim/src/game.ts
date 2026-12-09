@@ -76,8 +76,31 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
   }
 }
 
+/**
+ * Independent garrisons refill to the full strength their tier and culture give: survivors return to full men,
+ * and missing units are raised with new ids. Player cities are untouched (their garrison is what the player put there).
+ */
+export function restoreGarrisons(state: GameState): GameState {
+  let nextId = state.nextId
+  const defs = Object.values(state.unitDefs)
+  const settlements = state.map.settlements.map(s => {
+    const faction = state.factions.find(f => f.id === s.factionId)
+    if (!faction || faction.id === state.playerFactionId) return s
+    const wanted = garrisonDefIds(faction.culture, tierOf(s.population), defs)
+    const left = [...s.garrison]
+    const garrison: Unit[] = wanted.map(defId => {
+      const i = left.findIndex(u => u.defId === defId)
+      const men = state.unitDefs[defId]!.men
+      if (i >= 0) return { ...left.splice(i, 1)[0]!, men }
+      return { id: `u${nextId++}`, defId, men }
+    })
+    return { ...s, garrison }
+  })
+  return { ...state, nextId, map: { ...state.map, settlements } }
+}
+
 function endTurn(base: GameState): GameState {
-  const state = applySeasonEconomy(base)
+  const state = restoreGarrisons(applySeasonEconomy(base))
   const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length]!
   const armies: Record<string, Army> = {}
   for (const [id, a] of Object.entries(state.armies)) armies[id] = { ...a, movementLeft: BASE_MOVEMENT }

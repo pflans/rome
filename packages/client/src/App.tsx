@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { assaultCheck, hexKey, serialize, type BattleReport, type Hex, type Stance } from 'sim'
+import { hexKey, serialize, type BattleReport, type Hex, type Stance } from 'sim'
 import { createInitialGame } from './content'
 import { createStore, useGameState } from './store'
 import { MapView } from './render/MapView'
@@ -8,7 +8,7 @@ import { CityPanel } from './ui/CityPanel'
 import { ArmyPanel } from './ui/ArmyPanel'
 import { cityInfo } from './ui/cityInfo'
 import { armyInfo } from './ui/armyInfo'
-import { assaultInfo } from './ui/assaultInfo'
+import { assaultInfo, assaultPrompt } from './ui/assaultInfo'
 import { StanceDialog } from './ui/StanceDialog'
 import { BattleReportScreen } from './ui/BattleReportScreen'
 import { planPreview } from './preview'
@@ -70,8 +70,10 @@ export function App() {
     }
     const result = store.dispatch({ type: 'moveArmy', armyId: selectedId, to: hex })
     setMessage(result.ok ? null : result.error)
-    if (town && town.factionId !== state.playerFactionId && assaultCheck(store.getState(), selectedId, town.id) === null) {
-      setAssaultTarget(town.id)
+    if (result.ok && town && town.factionId !== state.playerFactionId) {
+      const prompt = assaultPrompt(store.getState(), selectedId, town.id)
+      if (prompt.open) setAssaultTarget(town.id)
+      else if (prompt.message) setMessage(prompt.message)
     }
   }
 

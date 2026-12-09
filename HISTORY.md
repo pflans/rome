@@ -8,6 +8,7 @@
 - Battle tester: `pnpm --filter sim battle --attacker … --defender …`, plus balance tests for the matchups and target choice.
 - Tuning changed more than unit stats: kill rate cut from 4 to 1.25, wider damage rolls, random starting morale per unit, light infantry joins the centre, and garrisons got one more unit per tier. Without these, battles ended in one or two rounds and every matchup went 0% or 100%.
 - Client: stance dialog, battle report screen, cities coloured by owner, path preview stops next to enemy cities. Checked by hand in headless Chromium: Legio I took Caere (5 rounds, report and capture shown, Roman recruits offered there), Withdraw fell back, Esc closed the dialog without moving, Enter did not end the turn during the dialog, Save and Load still work. Losing an assault and losing a whole army were checked only by sim tests.
+- Final review (fresh reviewer): three fixes. The report no longer credits an ability when only its drawback applied (testudo's melee penalty used to print the testudo line in every battle). The HUD now says why an assault can't start (e.g. "No movement left"). Independent garrisons refill to full strength each season, so a city can't be worn down by assaulting it turn after turn, which the spec rules out as a multi-turn siege.
 - Open: all numbers are first guesses tuned against six balance targets; nothing retakes captured cities yet (Milestone 4).
 
 ## 2026-12-08: Milestone 2a, cities and economy

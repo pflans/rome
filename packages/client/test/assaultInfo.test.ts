@@ -1,6 +1,6 @@
 import { test, expect } from 'vitest'
 import { createGame, hexKey, offsetToAxial, parseMap, type GameState, type UnitDef } from 'sim'
-import { assaultInfo } from '../src/ui/assaultInfo'
+import { assaultInfo, assaultPrompt } from '../src/ui/assaultInfo'
 
 const COMBAT = { class: 'heavy_infantry', strength: 5, defense: 5, charge: 0, missile: 0, morale: 60, speed: 4 } as const
 const d = (o: Partial<UnitDef> & { id: string }): UnitDef =>
@@ -38,4 +38,12 @@ test('a garrison out of sight is unknown', () => {
 
 test('no assault from two hexes away', () => {
   expect(assaultInfo(state(1), 'legio', 'gal')).toBeNull()
+})
+
+test('assaultPrompt opens the dialog next to an enemy city, or says why not', () => {
+  expect(assaultPrompt(state(2), 'legio', 'gal')).toEqual({ open: true })
+  const tired = state(2)
+  tired.armies.legio = { ...tired.armies.legio!, movementLeft: 0 }
+  expect(assaultPrompt(tired, 'legio', 'gal')).toEqual({ open: false, message: 'No movement left' })
+  expect(assaultPrompt(state(1), 'legio', 'gal')).toEqual({ open: false, message: null })
 })

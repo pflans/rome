@@ -84,3 +84,20 @@ test('new game is version 3 with a seed', () => {
   expect(g.rngSeed).toBe(1)
   expect(createGame(tinyMap(), { ...tinyScenario, seed: 42 }, tinyUnitDefs).rngSeed).toBe(42)
 })
+
+test('independent garrisons recover to full strength at end of turn', () => {
+  const g = gallicTown('gauls')
+  const town = g.map.settlements[0]!
+  const beaten: GameState = { ...g, map: { ...g.map, settlements: [{ ...town, garrison: [{ id: 'u1', defId: 'warband', men: 50 }] }] } }
+  const next = endTurn(beaten)
+  const garrison = next.map.settlements[0]!.garrison
+  expect(garrison.map(u => u.defId).sort()).toEqual(['horse', 'warband', 'warband'])
+  expect(garrison.find(u => u.id === 'u1')).toEqual({ id: 'u1', defId: 'warband', men: 200 })
+  expect(garrison.every(u => u.men === gallicDefs.find(d => d.id === u.defId)!.men)).toBe(true)
+  expect(new Set(garrison.map(u => u.id)).size).toBe(3)
+  expect(next.nextId).toBe(beaten.nextId + 2)
+})
+
+test('player cities get no garrison at end of turn', () => {
+  expect(endTurn(gallicTown('romans')).map.settlements[0]!.garrison).toEqual([])
+})

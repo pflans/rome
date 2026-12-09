@@ -25,3 +25,13 @@ export function assaultInfo(state: GameState, armyId: string, settlementId: stri
     walls: hasWalls(tierOf(city.population)),
   }
 }
+
+/**
+ * After a move order onto a foreign city: open the stance dialog, or explain why not.
+ * The message is null while the army is still on its way (not next to the city yet).
+ */
+export function assaultPrompt(state: GameState, armyId: string, settlementId: string): { open: true } | { open: false; message: string | null } {
+  const error = assaultCheck(state, armyId, settlementId)
+  if (error === null) return { open: true }
+  return { open: false, message: error === 'Not next to the city' ? null : error }
+}

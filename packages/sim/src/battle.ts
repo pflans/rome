@@ -63,7 +63,10 @@ export function deploy(units: Unit[], defs: Record<string, UnitDef>): Record<Slo
 
 export interface AbilityContext { round: number; phase: Phase; enemyClass?: UnitClass; terrain: Terrain; flanked: boolean }
 
-/** Product of `field` over the unit's modifiers whose conditions hold; `triggered` lists their abilities once each. */
+/**
+ * Product of `field` over the unit's modifiers whose conditions hold. `triggered` lists, once each, the abilities
+ * whose applied modifiers helped the unit (attack above 1, damage taken or morale loss below 1); drawbacks apply silently.
+ */
 export function abilityMultiplier(def: UnitDef, field: 'attack' | 'damageTaken' | 'moraleLoss', ctx: AbilityContext): { value: number; triggered: string[] } {
   let value = 1
   const triggered: string[] = []
@@ -78,7 +81,8 @@ export function abilityMultiplier(def: UnitDef, field: 'attack' | 'damageTaken' 
       if (w.terrain && !w.terrain.includes(ctx.terrain)) continue
       if (w.flanked !== undefined && w.flanked !== ctx.flanked) continue
       value *= f
-      if (!triggered.includes(ability.id)) triggered.push(ability.id)
+      const helps = field === 'attack' ? f > 1 : f < 1
+      if (helps && !triggered.includes(ability.id)) triggered.push(ability.id)
     }
   }
   return { value, triggered }
