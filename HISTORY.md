@@ -1,5 +1,14 @@
 # History
 
+## 2026-12-08: Milestone 2a, cities and economy
+
+- Built `docs/superpowers/plans/2026-12-08-milestone-2a-cities-economy.md` (7 tasks, executed inline), from the Milestone 2 design (`docs/superpowers/specs/2026-12-08-milestone-2-cities-war-design.md`). Milestone 2b (battles, capturing cities) is the next plan.
+- User decisions: Rome starts small and conquers Italy; recruiting costs population plus money; battles will use deployed lines.
+- Sim: five city tiers by population, seasonal growth toward a 30,000 cap, tax and upkeep, desertion when the treasury runs dry, recruit and disband commands, garrisons for independent cities. Save format is now version 2 (version-1 saves are rejected).
+- Data: 25 settlements, 8 factions, a 16-unit roster across five cultures. Roma starts at 24,000 so the tier-minimum rule leaves room to recruit.
+- Client: icons grow with tier (wall ring from town up), treasury line, city panel with recruit buttons, army panel with disband. Checked by hand in headless Chrome: recruit until gold runs out, disband returns half the men, a city out of sight reports "Out of sight".
+- Open: all numbers (tax, costs, growth) are first guesses; units have no combat stats yet (2b).
+
 ## 2026-12-08: Milestone 1, campaign map
 
 - Built the plan in `docs/superpowers/plans/2026-12-08-milestone-1-map.md`, all 8 tasks, executed inline (the user chose inline execution). pnpm monorepo: `packages/sim` (pure TypeScript rules), `packages/client` (PixiJS map plus React HUD), map content in `data/`.

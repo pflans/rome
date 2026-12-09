@@ -1,0 +1,37 @@
+import { hexKey, recruitCheck, tierOf, type GameState, type Tier } from 'sim'
+
+export interface CityInfo {
+  id: string
+  name: string
+  ownerName: string
+  culture: string
+  tier: Tier
+  population: number
+  garrison: { name: string; men: number }[]
+  /** One row per unit the owner's culture can field; null for cities that are not yours. */
+  recruit: { defId: string; name: string; gold: number; men: number; blocked: string | null }[] | null
+}
+
+/** What the player may know about a city; null if it is not theirs and not currently in sight. */
+export function cityInfo(state: GameState, settlementId: string): CityInfo | null {
+  const city = state.map.settlements.find(s => s.id === settlementId)
+  if (!city) return null
+  const mine = city.factionId === state.playerFactionId
+  if (!mine && state.fog[state.playerFactionId]?.[hexKey(city.hex)] !== 'visible') return null
+  const owner = state.factions.find(f => f.id === city.factionId)
+  const defs = Object.values(state.unitDefs)
+  return {
+    id: city.id,
+    name: city.name,
+    ownerName: owner?.name ?? city.factionId,
+    culture: owner?.culture ?? 'unknown',
+    tier: tierOf(city.population),
+    population: city.population,
+    garrison: city.garrison.map(u => ({ name: state.unitDefs[u.defId]!.name, men: u.men })),
+    recruit: mine
+      ? defs
+          .filter(def => def.culture === owner?.culture)
+          .map(def => ({ defId: def.id, name: def.name, gold: def.gold, men: def.men, blocked: recruitCheck(state, city.id, def.id) }))
+      : null,
+  }
+}
