@@ -40,6 +40,8 @@ export interface UnitDef {
   abilities?: Ability[]
 }
 export interface Unit { id: string; defId: string; men: number }
+/** The attacker's battle stance. */
+export type Stance = 'attack' | 'hold'
 export type FogState = 'unexplored' | 'explored' | 'visible'
 
 export interface HexCell { terrain: Terrain; provinceId: string | null }
