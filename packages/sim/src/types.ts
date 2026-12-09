@@ -3,6 +3,17 @@ import type { Hex, HexKey } from './hex'
 export type Terrain = 'water' | 'plains' | 'forest' | 'hills' | 'marsh' | 'mountains'
 export type RoadTier = 'dirt' | 'paved' | 'highway'
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
+export type Tier = 'village' | 'town' | 'city' | 'large_city' | 'metropolis'
+export interface UnitDef {
+  id: string
+  name: string
+  culture: string
+  men: number
+  gold: number
+  upkeep: number
+  minTier: Tier
+}
+export interface Unit { id: string; defId: string; men: number }
 export type FogState = 'unexplored' | 'explored' | 'visible'
 
 export interface HexCell { terrain: Terrain; provinceId: string | null }
