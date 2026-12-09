@@ -1,9 +1,10 @@
 import { test, expect } from 'vitest'
 import { createGame, applyCommand, BASE_MOVEMENT } from '../src/game'
 import type { GameState } from '../src/types'
-import { tinyMap, tinyScenario, deepFreeze } from './fixtures'
+import { parseMap } from '../src/map/parse'
+import { tinyMap, tinyScenario, tinyUnitDefs, deepFreeze } from './fixtures'
 
-const newGame = () => createGame(tinyMap(), tinyScenario)
+const newGame = () => createGame(tinyMap(), tinyScenario, tinyUnitDefs)
 const endTurn = (s: GameState) => {
   const r = applyCommand(s, { type: 'endTurn' })
   if (!r.ok) throw new Error(r.error)
@@ -12,8 +13,47 @@ const endTurn = (s: GameState) => {
 
 test('new game starts spring 270 BC turn 0', () => {
   const g = newGame()
-  expect(g).toMatchObject({ version: 1, turn: 0, year: -270, season: 'spring', playerFactionId: 'romans' })
-  expect(g.armies.legio1).toEqual({ id: 'legio1', name: 'Legio I', factionId: 'romans', hex: { q: 0, r: 2 }, movementLeft: BASE_MOVEMENT })
+  expect(g).toMatchObject({ version: 2, turn: 0, year: -270, season: 'spring', playerFactionId: 'romans' })
+  expect(g.armies.legio1).toMatchObject({ id: 'legio1', name: 'Legio I', factionId: 'romans', hex: { q: 0, r: 2 }, movementLeft: BASE_MOVEMENT })
+})
+
+test('new game is version 2 with treasury and unit definitions', () => {
+  const g = newGame()
+  expect(g.treasury).toBe(1000)
+  expect(g.unitDefs.hastati).toEqual(tinyUnitDefs[0])
+  expect(g.nextId).toBe(3)
+})
+
+test('scenario army units become unit instances', () => {
+  expect(newGame().armies.legio1!.units).toEqual([
+    { id: 'u1', defId: 'hastati', men: 300 },
+    { id: 'u2', defId: 'hastati', men: 300 },
+  ])
+  expect(newGame().armies.punic1!.units).toEqual([])
+})
+
+const gallicDefs = [
+  { id: 'warband', name: 'Warband', culture: 'gallic', men: 200, gold: 100, upkeep: 10, minTier: 'village' as const },
+  { id: 'horse', name: 'Horse', culture: 'gallic', men: 100, gold: 200, upkeep: 20, minTier: 'town' as const },
+]
+const gallicTown = (owner: string) => createGame(
+  parseMap('....\n....\n', [{ id: 't', name: 'T', col: 1, row: 0, factionId: owner, population: 3000 }], []),
+  { playerFactionId: 'romans', factions: [
+    { id: 'romans', name: 'Rome', culture: 'roman', isPlayer: true },
+    { id: 'gauls', name: 'Gauls', culture: 'gallic', isPlayer: false }], armies: [] },
+  gallicDefs,
+)
+
+test('independent city gets a garrison by tier and culture', () => {
+  const g = gallicTown('gauls')
+  expect(g.map.settlements[0]!.garrison).toEqual([
+    { id: 'u1', defId: 'warband', men: 200 },
+    { id: 'u2', defId: 'horse', men: 100 },
+  ])
+})
+
+test('player city has no garrison', () => {
+  expect(gallicTown('romans').map.settlements[0]!.garrison).toEqual([])
 })
 
 test('endTurn cycles four seasons then increments year', () => {

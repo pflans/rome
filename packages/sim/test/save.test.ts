@@ -1,15 +1,15 @@
 import { test, expect } from 'vitest'
 import { createGame } from '../src/game'
 import { serialize, deserialize } from '../src/save'
-import { tinyMap, tinyScenario } from './fixtures'
+import { tinyMap, tinyScenario, tinyUnitDefs } from './fixtures'
 
-const g = createGame(tinyMap(), tinyScenario)
+const g = createGame(tinyMap(), tinyScenario, tinyUnitDefs)
 
 test('save round-trips', () => expect(deserialize(serialize(g))).toEqual({ ok: true, state: g }))
 
 test('deserialize rejects bad json and wrong version', () => {
   expect(deserialize('{nope').ok).toBe(false)
-  const wrong = deserialize(JSON.stringify({ ...g, version: 2 }))
+  const wrong = deserialize(JSON.stringify({ ...g, version: 3 }))
   expect(wrong.ok).toBe(false)
   if (!wrong.ok) expect(wrong.error).toContain('version')
 })
@@ -33,4 +33,18 @@ test('deserialize rejects saves whose fields have the wrong shape', () => {
     { ...g, factions: {} },
   ]
   for (const b of broken) expect(deserialize(JSON.stringify(b)).ok).toBe(false)
+})
+
+test('deserialize rejects version 1 saves', () => {
+  const old = deserialize(JSON.stringify({ ...g, version: 1 }))
+  expect(old.ok).toBe(false)
+  if (!old.ok) expect(old.error).toContain('version')
+})
+
+test('deserialize rejects a save missing treasury or unit definitions', () => {
+  const { treasury: _t, ...noTreasury } = g
+  const { unitDefs: _u, ...noDefs } = g
+  expect(deserialize(JSON.stringify(noTreasury)).ok).toBe(false)
+  expect(deserialize(JSON.stringify(noDefs)).ok).toBe(false)
+  expect(deserialize(JSON.stringify({ ...g, nextId: 'x' })).ok).toBe(false)
 })

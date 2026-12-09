@@ -4,10 +4,10 @@ import { createGame, applyCommand } from '../src/game'
 import { moveCost, findPath, moveArmy } from '../src/movement'
 import { parseMap } from '../src/map/parse'
 import type { GameState } from '../src/types'
-import { tinyMap, tinyScenario } from './fixtures'
+import { tinyMap, tinyScenario, tinyUnitDefs } from './fixtures'
 
 const at = offsetToAxial
-const newGame = () => createGame(tinyMap(), tinyScenario)
+const newGame = () => createGame(tinyMap(), tinyScenario, tinyUnitDefs)
 
 test('plains cost 4, mountains 12, water impassable', () => {
   const g = newGame()

@@ -13,7 +13,7 @@ export function deserialize(text: string): { ok: true; state: GameState } | { ok
   }
   if (typeof data !== 'object' || data === null) return { ok: false, error: 'Save is not a game' }
   const d = data as Record<string, unknown>
-  if (d.version !== 1) return { ok: false, error: `Unsupported save version ${String(d.version)}` }
+  if (d.version !== 2) return { ok: false, error: `Unsupported save version ${String(d.version)}` }
   const problem = shapeProblem(d)
   if (problem) return { ok: false, error: `Save is damaged: ${problem}` }
   return { ok: true, state: data as GameState }
@@ -25,6 +25,8 @@ const SEASONS = ['spring', 'summer', 'autumn', 'winter']
 /** Checks the top-level shape the game relies on; returns what is wrong, or null. */
 function shapeProblem(d: Record<string, unknown>): string | null {
   if (typeof d.turn !== 'number' || typeof d.year !== 'number') return 'bad turn or year'
+  if (typeof d.treasury !== 'number' || typeof d.nextId !== 'number') return 'bad treasury or id counter'
+  if (!isObject(d.unitDefs)) return 'bad unit definitions'
   if (typeof d.season !== 'string' || !SEASONS.includes(d.season)) return 'bad season'
   if (typeof d.playerFactionId !== 'string') return 'bad player faction'
   if (!Array.isArray(d.factions)) return 'bad factions'

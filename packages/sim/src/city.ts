@@ -14,6 +14,9 @@ export function hasWalls(tier: Tier): boolean {
   return tier !== 'village'
 }
 
+/** An army holds at most this many units. */
+export const ARMY_MAX_UNITS = 8
+
 export const POPULATION_CAP = 30000
 export const SEASON_GROWTH: Record<Season, number> = { spring: 0.012, summer: 0.012, autumn: 0.006, winter: 0.002 }
 

@@ -23,7 +23,7 @@ export function parseMap(terrainTxt: string, settlementsJson: unknown, roadsJson
   })
 
   const settlements: Settlement[] = (settlementsJson as SettlementJson[]).map(s => ({
-    id: s.id, name: s.name, hex: offsetToAxial(s.col, s.row), factionId: s.factionId, population: s.population,
+    id: s.id, name: s.name, hex: offsetToAxial(s.col, s.row), factionId: s.factionId, population: s.population, garrison: [],
   }))
   const roads: Road[] = (roadsJson as RoadJson[]).map(r => ({
     id: r.id, tier: r.tier, path: r.path.map(([col, row]) => offsetToAxial(col, row)),

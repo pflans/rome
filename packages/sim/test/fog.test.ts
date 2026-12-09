@@ -4,7 +4,7 @@ import { createGame, applyCommand } from '../src/game'
 import { parseMap } from '../src/map/parse'
 import { visibleHexes, ARMY_SIGHT } from '../src/fog'
 import type { GameState } from '../src/types'
-import { tinyMap, tinyScenario } from './fixtures'
+import { tinyMap, tinyScenario, tinyUnitDefs } from './fixtures'
 
 const at = (col: number, row: number) => hexKey(offsetToAxial(col, row))
 const fogAt = (s: GameState, f: string, col: number, row: number) => s.fog[f]![at(col, row)]
@@ -22,7 +22,7 @@ const move = (s: GameState, col: number) => {
 }
 
 test('new game: hexes near player army are visible, far ones unexplored', () => {
-  const g = createGame(tinyMap(), tinyScenario)
+  const g = createGame(tinyMap(), tinyScenario, tinyUnitDefs)
   expect(fogAt(g, 'romans', 1, 2)).toBe('visible')
   expect(fogAt(g, 'romans', 4, 2)).toBe('visible')
   expect(fogAt(g, 'romans', 7, 5)).toBe('unexplored')
@@ -52,19 +52,19 @@ test('fog updates after each step of a move', () => {
 })
 
 test('owned settlement reveals radius 2', () => {
-  const g = createGame(tinyMap(), { ...tinyScenario, armies: [] })
+  const g = createGame(tinyMap(), { ...tinyScenario, armies: [] }, tinyUnitDefs)
   expect(fogAt(g, 'romans', 3, 2)).toBe('visible') // 2 from Alba
   expect(fogAt(g, 'romans', 4, 2)).toBe('unexplored') // 3 from Alba
 })
 
 test('fog for other factions is computed independently', () => {
-  const g = createGame(tinyMap(), tinyScenario)
+  const g = createGame(tinyMap(), tinyScenario, tinyUnitDefs)
   expect(fogAt(g, 'romans', 6, 5)).toBe('unexplored')
   expect(fogAt(g, 'carthage', 6, 5)).toBe('visible')
   expect(fogAt(g, 'carthage', 0, 0)).toBe('unexplored')
 })
 
 test('visibleHexes is clipped to the map', () => {
-  const g = createGame(tinyMap(), tinyScenario)
+  const g = createGame(tinyMap(), tinyScenario, tinyUnitDefs)
   for (const k of visibleHexes(g, 'romans')) expect(g.map.cells[k]).toBeDefined()
 })
