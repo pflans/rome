@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Recruiting: a city spends gold and population to raise a unit of its own culture (a city can't shrink below its tier's minimum, an army holds 8 units). Disbanding an army next to a friendly city returns half its men.
 - Cities grow each season (faster in spring and summer, slower near the cap) and Rome earns tax from its cities. Units cost upkeep, and when the treasury runs dry they desert.
 - Parchment-style hex map of Italy, Sicily, Sardinia, Corsica and the Carthaginian coast, with 12 settlements, provinces and three roads (Via Appia paved, Via Flaminia and the southern Appia dirt).
 - Legio I at Roma: click to select, hover to preview the path and its cost (solid line for this turn, dashed beyond), click to march. Roads are cheaper, winter doubles costs, and the sea is impassable.

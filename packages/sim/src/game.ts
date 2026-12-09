@@ -2,6 +2,7 @@ import { offsetToAxial } from './hex'
 import { moveArmy } from './movement'
 import { updateAllFog } from './fog'
 import { applySeasonEconomy } from './economy'
+import { disband, recruit } from './recruit'
 import { garrisonDefIds, tierOf } from './city'
 import type { Army, Command, CommandResult, Faction, GameState, MapData, Season, Unit, UnitDef } from './types'
 
@@ -60,6 +61,10 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
       return { ok: true, state: endTurn(state) }
     case 'moveArmy':
       return moveArmy(state, cmd.armyId, cmd.to)
+    case 'recruit':
+      return recruit(state, cmd.settlementId, cmd.unitDefId, cmd.armyId)
+    case 'disband':
+      return disband(state, cmd.armyId)
   }
 }
 

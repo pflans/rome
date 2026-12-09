@@ -48,5 +48,9 @@ export interface GameState {
   /** factionId → hex → fog state */
   fog: Record<string, Record<HexKey, FogState>>
 }
-export type Command = { type: 'moveArmy'; armyId: string; to: Hex } | { type: 'endTurn' }
+export type Command =
+  | { type: 'moveArmy'; armyId: string; to: Hex }
+  | { type: 'endTurn' }
+  | { type: 'recruit'; settlementId: string; unitDefId: string; armyId?: string }
+  | { type: 'disband'; armyId: string }
 export type CommandResult = { ok: true; state: GameState } | { ok: false; state: GameState; error: string }
