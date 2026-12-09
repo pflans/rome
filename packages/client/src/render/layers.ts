@@ -1,5 +1,6 @@
 import { AlphaFilter, Container, Graphics, Text } from 'pixi.js'
-import { hexKey, hexToPixel, neighbors, parseHexKey, type GameState, type Hex, type MapData } from 'sim'
+import { hexKey, hexToPixel, neighbors, parseHexKey, tierOf, type GameState, type Hex, type MapData } from 'sim'
+import { settlementIcon } from './icons'
 import type { PathPreview } from '../preview'
 
 export interface DrawOptions {
@@ -141,7 +142,8 @@ export function drawMap(container: Container, state: GameState, opts: DrawOption
   container.addChild(towns)
   for (const s of state.map.settlements) {
     const { x, y } = px(s.hex)
-    const r = 3 + 6 * Math.sqrt(s.population / 20000)
+    const { radius: r, walls } = settlementIcon(tierOf(s.population))
+    if (walls) towns.circle(x, y, r + 3).stroke({ width: 2, color: COLORS.label })
     towns.circle(x, y, r).fill(COLORS.settlement).stroke({ width: 1, color: COLORS.label })
     const label = new Text({
       text: s.name,
@@ -149,7 +151,7 @@ export function drawMap(container: Container, state: GameState, opts: DrawOption
       resolution: 3,
     })
     label.anchor.set(0.5, 0)
-    label.position.set(x, y + r + 2)
+    label.position.set(x, y + r + (walls ? 5 : 2))
     container.addChild(label)
   }
 

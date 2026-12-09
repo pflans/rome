@@ -1,4 +1,5 @@
 import type { Army, GameState } from 'sim'
+import { treasuryLine } from './format'
 
 interface Props {
   state: GameState
@@ -28,7 +29,8 @@ export function Hud({ state, selectedArmy, message, onEndTurn, onSave, onLoad }:
   return (
     <div style={panel}>
       <div style={{ fontSize: 20 }}>{seasonLabel(state)}</div>
-      <div style={{ fontSize: 13, opacity: 0.75, marginBottom: 8 }}>Turn {state.turn + 1}</div>
+      <div style={{ fontSize: 13, opacity: 0.75 }}>Turn {state.turn + 1}</div>
+      <div style={{ fontSize: 14, margin: '4px 0 8px' }}>{treasuryLine(state)}</div>
       {selectedArmy && (
         <div style={{ fontSize: 14, marginBottom: 8 }}>
           {selectedArmy.name}: {selectedArmy.movementLeft} movement left
