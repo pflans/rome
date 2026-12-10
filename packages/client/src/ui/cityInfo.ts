@@ -1,4 +1,4 @@
-import { hexKey, recruitCheck, tierOf, type GameState, type Tier } from 'sim'
+import { hexKey, hireCheck, recruitCheck, tierOf, type GameState, type Tier } from 'sim'
 
 export interface CityInfo {
   id: string
@@ -10,6 +10,10 @@ export interface CityInfo {
   garrison: { name: string; men: number }[]
   /** One row per unit the owner's culture can field; null for cities that are not yours. */
   recruit: { defId: string; name: string; gold: number; men: number; blocked: string | null }[] | null
+  /** Seasons left on a ravaged mark; 0 when not ravaged. */
+  ravagedSeasons: number
+  /** Camp followers for hire; null for cities that are not yours. */
+  hire: { followerId: string; name: string; gold: number; blocked: string | null }[] | null
 }
 
 /** What the player may know about a city; null if it is not theirs and not currently in sight. */
@@ -32,6 +36,10 @@ export function cityInfo(state: GameState, settlementId: string): CityInfo | nul
       ? defs
           .filter(def => def.culture === owner?.culture)
           .map(def => ({ defId: def.id, name: def.name, gold: def.gold, men: def.men, blocked: recruitCheck(state, city.id, def.id) }))
+      : null,
+    ravagedSeasons: Math.max(0, (city.ravagedUntil ?? 0) - state.turn),
+    hire: mine
+      ? Object.values(state.supply.followers).map(f => ({ followerId: f.id, name: f.name, gold: f.gold, blocked: hireCheck(state, city.id, f.id) }))
       : null,
   }
 }

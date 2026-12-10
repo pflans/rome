@@ -53,3 +53,29 @@ test('an independent city out of sight gives nothing', () => {
 })
 
 test('unknown city gives nothing', () => expect(cityInfo(state(), 'nope')).toBeNull())
+
+const sutlers = { id: 'sutlers', name: 'Sutlers', gold: 300, upkeep: 20, effect: { capacity: 10 } }
+function armyInRome(treasury = 1000): GameState {
+  const s = state(treasury)
+  return {
+    ...s,
+    supply: { ...s.supply, followers: { sutlers } },
+    armies: { legio: { ...s.armies.legio!, hex: offsetToAxial(0, 0) } },
+  }
+}
+
+test('own city lists camp followers with blocked reasons', () => {
+  expect(cityInfo(armyInRome(), 'rome')!.hire).toEqual([{ followerId: 'sutlers', name: 'Sutlers', gold: 300, blocked: null }])
+  expect(cityInfo(armyInRome(0), 'rome')!.hire![0]!.blocked).toBe('Not enough gold')
+})
+
+test('ravagedSeasons counts down', () => {
+  const s = armyInRome()
+  const marked = { ...s, turn: 1, map: { ...s.map, settlements: s.map.settlements.map(c => ({ ...c, ravagedUntil: 4 })) } }
+  expect(cityInfo(marked, 'rome')!.ravagedSeasons).toBe(3)
+  expect(cityInfo({ ...marked, turn: 6 }, 'rome')!.ravagedSeasons).toBe(0)
+})
+
+test('foreign city has no hire list', () => {
+  expect(cityInfo(armyInRome(), 'near')!.hire).toBeNull()
+})

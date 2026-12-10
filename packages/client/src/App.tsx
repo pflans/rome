@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { hexKey, serialize, type BattleReport, type Hex, type Stance } from 'sim'
+import { hexKey, serialize, type BattleReport, type Command, type Hex, type Stance } from 'sim'
 import { createInitialGame } from './content'
 import { createStore, useGameState } from './store'
 import { MapView } from './render/MapView'
@@ -100,6 +100,13 @@ export function App() {
     const result = store.dispatch({ type: 'recruit', settlementId: selectedCityId, unitDefId })
     setMessage(result.ok ? null : result.error)
   }
+  const act = (cmd: Command) => {
+    const result = store.dispatch(cmd)
+    setMessage(result.ok ? null : result.error)
+  }
+  const hire = (followerId: string) => {
+    if (selectedCityId) act({ type: 'hireFollower', settlementId: selectedCityId, followerId })
+  }
   const disband = () => {
     if (!selectedId) return
     store.dispatch({ type: 'disband', armyId: selectedId })
@@ -144,8 +151,14 @@ export function App() {
         onCancel={() => (assaultTarget ? setAssaultTarget(null) : deselect())}
       />
       <div style={{ position: 'absolute', top: 12, right: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {cityPanel && <CityPanel info={cityPanel} onRecruit={recruit} />}
-        {armyPanel && <ArmyPanel info={armyPanel} onDisband={disband} />}
+        {cityPanel && <CityPanel info={cityPanel} onRecruit={recruit} onHire={hire} />}
+        {armyPanel && <ArmyPanel
+            info={armyPanel}
+            onDisband={disband}
+            onForage={() => act({ type: 'forage', armyId: armyPanel.id })}
+            onRavage={() => act({ type: 'ravage', armyId: armyPanel.id })}
+            onDismiss={index => act({ type: 'dismissFollower', armyId: armyPanel.id, index })}
+          />}
       </div>
       <Hud state={state} message={message} onEndTurn={endTurn} onSave={save} onLoad={load} />
       {assault && <StanceDialog info={assault} onStance={fight} onWithdraw={withdraw} />}

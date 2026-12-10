@@ -15,10 +15,41 @@ const g = createGame(parseMap('....\n', [], []), {
 }, defs)
 
 test('army info names units and sums men', () => {
-  expect(armyInfo(g, 'a')).toEqual({
+  expect(armyInfo(g, 'a')).toMatchObject({
     id: 'a', name: 'Legio I', movementLeft: 24, totalMen: 450,
     units: [{ id: 'u1', name: 'Legion', men: 300 }, { id: 'u2', name: 'Velites', men: 150 }],
   })
 })
 
 test('unknown army gives nothing', () => expect(armyInfo(g, 'nope')).toBeNull())
+
+const supply = {
+  terrainFood: { water: 0, plains: 6, forest: 3, hills: 3, marsh: 2, mountains: 1 },
+  followers: [{ id: 'sutlers', name: 'Sutlers', gold: 300, upkeep: 20, effect: { capacity: 10 } }],
+}
+const fed = createGame(parseMap('....\n', [], []), {
+  playerFactionId: 'romans',
+  factions: [{ id: 'romans', name: 'Rome', culture: 'roman', isPlayer: true }],
+  armies: [{ id: 'a', name: 'Legio I', factionId: 'romans', col: 0, row: 0, units: ['legion', 'legion'] }],
+}, defs, supply)
+const withTrain = (food: number, followers: string[] = []) =>
+  ({ ...fed, armies: { a: { ...fed.armies.a!, train: { food, followers } } } })
+
+test('train food, capacity and seasons left', () => {
+  expect(armyInfo(withTrain(14), 'a')).toMatchObject({ food: 14, capacity: 20, seasonsLeft: 2 })
+  expect(armyInfo(withTrain(14, ['sutlers']), 'a')).toMatchObject({ capacity: 30 })
+  const empty = { ...fed, armies: { a: { ...fed.armies.a!, units: [] } } }
+  expect(armyInfo(empty, 'a')!.seasonsLeft).toBeNull()
+})
+
+test('forage blocked after moving', () => {
+  const moved = { ...fed, armies: { a: { ...fed.armies.a!, movementLeft: 10 } } }
+  expect(armyInfo(moved, 'a')!.forage).toBe('Army has moved')
+  expect(armyInfo(withTrain(14), 'a')!.forage).toBeNull()
+  expect(armyInfo(withTrain(14), 'a')!.ravage).toBe('Not enemy land')
+})
+
+test('follower names', () => {
+  expect(armyInfo(withTrain(14, ['sutlers', 'sutlers']), 'a')!.followers).toEqual([
+    { index: 0, name: 'Sutlers' }, { index: 1, name: 'Sutlers' }])
+})
