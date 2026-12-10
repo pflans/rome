@@ -4,6 +4,7 @@ import { updateAllFog } from './fog'
 import { applySeasonEconomy } from './economy'
 import { disband, recruit } from './recruit'
 import { assault, withdraw } from './assault'
+import { forage, ravage } from './raid'
 import { garrisonDefIds, tierOf } from './city'
 import { applySeasonSupply, armyMovement, BASE_MOVEMENT, BASE_TRAIN_CAPACITY, DEFAULT_SUPPLY, foodCap } from './supply'
 import { parseHexKey } from './hex'
@@ -83,6 +84,10 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
       return assault(state, cmd.armyId, cmd.settlementId, cmd.stance)
     case 'withdraw':
       return withdraw(state, cmd.armyId, cmd.settlementId)
+    case 'forage':
+      return forage(state, cmd.armyId)
+    case 'ravage':
+      return ravage(state, cmd.armyId)
   }
 }
 

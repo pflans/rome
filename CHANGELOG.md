@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Forage: an army that has not moved spends its turn filling its train from the land around it, which hurts nearby towns. Ravage: on enemy land, it strips the country two hexes around bare, takes loot, and marks nearby enemy cities as ravaged for 4 seasons (half tax, slower growth, even after you take them). Raiding never takes a city.
 - Armies carry a baggage train of food and eat from it every season (one food per 100 men). An empty train means men starve. Next to one of your cities the train refills, buying food at 5 gold each with what the treasury can spare. The land holds food too, and stripped land regrows over the seasons.
 - Ordering your army onto an enemy city opens a stance dialog (Attack, Hold, Withdraw) showing both sides. A battle report follows with the story of the fight, casualties per unit and the abilities that mattered. Cities are coloured by owner, so a captured city turns Roman red.
 - Independent cities hold one more unit than before (a town now has three), so Legio I alone takes most towns but not every one, and not Capua.
