@@ -1,5 +1,6 @@
 import { ARMY_MAX_UNITS, TIER_MIN, TIER_ORDER, tierOf } from './city'
 import { updateFog } from './fog'
+import { endSieges } from './siege'
 import { hexDistance, hexKey } from './hex'
 import type { Army, CommandResult, GameState } from './types'
 
@@ -65,5 +66,6 @@ export function disband(state: GameState, armyId: string): CommandResult {
   const settlements = home
     ? state.map.settlements.map(s => (s.id === home.id ? { ...s, population: s.population + Math.floor(men / 2) } : s))
     : state.map.settlements
-  return { ok: true, state: updateFog({ ...state, armies, map: { ...state.map, settlements } }, army.factionId) }
+  const next = endSieges({ ...state, armies, map: { ...state.map, settlements } }, s => s.siege?.armyId === armyId)
+  return { ok: true, state: updateFog(next, army.factionId) }
 }

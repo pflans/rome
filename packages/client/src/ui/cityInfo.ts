@@ -15,6 +15,8 @@ export interface CityInfo {
   ravagedSeasons: number
   /** Camp followers for hire; null for cities that are not yours. */
   hire: { followerId: string; name: string; gold: number; blocked: string | null }[] | null
+  /** Siege progress when the city is besieged, else null. */
+  siege: { turns: number; food: number; wallDamage: number } | null
 }
 
 /** What the player may know about a city; null if it is not theirs and not currently in sight. */
@@ -39,6 +41,7 @@ export function cityInfo(state: GameState, settlementId: string): CityInfo | nul
           .map(def => ({ defId: def.id, name: def.name, gold: def.gold, men: def.men, blocked: recruitCheck(state, city.id, def.id) }))
       : null,
     ravagedSeasons: Math.max(0, (city.ravagedUntil ?? 0) - state.turn),
+    siege: city.siege ? { turns: city.siege.turns, food: city.siegeFood ?? 0, wallDamage: city.wallDamage ?? 0 } : null,
     hire: mine
       ? Object.values(state.supply.followers).map(f => ({ followerId: f.id, name: f.name, gold: f.gold, blocked: hireCheck(state, city.id, f.id) }))
       : null,

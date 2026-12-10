@@ -197,3 +197,17 @@ test('walls repair and food refills when no siege', () => {
   expect(galOf(n).wallDamage).toBe(0.75)
   expect(galOf(n).siegeFood).toBe(12)
 })
+
+test('disbanding, being wiped out or withdrawing ends the siege at once', () => {
+  const going = ok(run(siegeGame(), besiege))
+  const rested = { ...going, armies: { legio: { ...going.armies.legio!, movementLeft: 24 } } }
+  expect(galOf(ok(run(rested, { type: 'disband', armyId: 'legio' }))).siege).toBeUndefined()
+  const withdrawn = ok(run(rested, { type: 'withdraw', armyId: 'legio', settlementId: 'gal' }))
+  expect(galOf(withdrawn).siege).toBeUndefined()
+  expect(galOf(withdrawn).siegeFood).toBe(48)
+  const doomed = { ...rested, armies: { legio: { ...rested.armies.legio!, units: [{ id: 'z', defId: 'stub', men: 1 }] } } }
+  const lost = run(withGal(doomed, { garrison: [{ id: 'g', defId: 'heavy', men: 400 }] }), { type: 'assault', armyId: 'legio', settlementId: 'gal' })
+  if (!lost.ok) throw new Error(lost.error)
+  expect(lost.state.armies.legio).toBeUndefined()
+  expect(galOf(lost.state).siege).toBeUndefined()
+})

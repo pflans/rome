@@ -16,6 +16,11 @@ export function CityPanel({ info, onRecruit, onHire }: Props) {
       <div style={{ fontSize: 13, opacity: 0.8, marginBottom: 6 }}>
         {TIER_NAMES[info.tier]} · {info.ownerName} · {info.culture} · {info.population.toLocaleString('en-US')} people
       </div>
+      {info.siege && (
+        <div style={{ fontSize: 13, color: '#7a1f14' }}>
+          Under siege: {info.siege.turns} {info.siege.turns === 1 ? 'season' : 'seasons'}, food {info.siege.food}, walls damaged {info.siege.wallDamage}
+        </div>
+      )}
       {info.ravagedSeasons > 0 && (
         <div style={{ fontSize: 13, color: '#8b3a2b' }}>Ravaged: {info.ravagedSeasons} more {info.ravagedSeasons === 1 ? 'season' : 'seasons'}</div>
       )}

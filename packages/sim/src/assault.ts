@@ -4,7 +4,7 @@ import { updateAllFog, updateFog } from './fog'
 import { hexDistance, hexKey, neighbors, type Hex } from './hex'
 import { isForeignSettlement, moveCost } from './movement'
 import { followerTotal } from './supply'
-import { effectiveWalls, isStarving, STARVING_MORALE } from './siege'
+import { effectiveWalls, endSieges, isStarving, STARVING_MORALE } from './siege'
 import type { Army, CommandResult, GameState } from './types'
 
 /** Population a captured city keeps. */
@@ -60,7 +60,9 @@ export function assault(state: GameState, armyId: string, settlementId: string):
     }
     return { ...s, garrison: result.defender.filter(o => o.menAfter > 0).map(o => ({ ...o.unit, men: o.menAfter })) }
   })
-  const next = updateAllFog({ ...state, rngSeed: result.seed, armies, map: { ...state.map, settlements } })
+  const fought: GameState = { ...state, rngSeed: result.seed, armies, map: { ...state.map, settlements } }
+  // An army wiped out in the assault ends any siege it was holding.
+  const next = updateAllFog(survivors.length === 0 ? endSieges(fought, s => s.siege?.armyId === armyId) : fought)
   const battle = battleReport(input, result, { attacker: army.name, defender: `Garrison of ${city.name}`, place: city.name }, extraLines)
   return { ok: true, state: next, battle }
 }
@@ -90,5 +92,6 @@ export function withdraw(state: GameState, armyId: string, settlementId: string)
   }
   if (steps === 0) return { ok: false, state, error: 'Nowhere to withdraw' }
   const moved: Army = { ...army, hex, movementLeft: left }
-  return { ok: true, state: updateFog({ ...state, armies: { ...state.armies, [armyId]: moved } }, army.factionId) }
+  const fallenBack = endSieges({ ...state, armies: { ...state.armies, [armyId]: moved } }, s => s.siege?.armyId === armyId)
+  return { ok: true, state: updateFog(fallenBack, army.factionId) }
 }

@@ -84,3 +84,10 @@ test('own city has no garrison line; a foreign city keeps it', () => {
   expect(cityInfo(state(), 'rome')!.garrison).toBeNull()
   expect(cityInfo(state(), 'near')!.garrison).not.toBeNull()
 })
+
+test('a besieged city shows the siege', () => {
+  const s = state()
+  const going = { ...s, map: { ...s.map, settlements: s.map.settlements.map(c => (c.id === 'near' ? { ...c, siege: { armyId: 'legio', turns: 2 }, siegeFood: 9, wallDamage: 0.5 } : c)) } }
+  expect(cityInfo(going, 'near')!.siege).toEqual({ turns: 2, food: 9, wallDamage: 0.5 })
+  expect(cityInfo(s, 'near')!.siege).toBeNull()
+})

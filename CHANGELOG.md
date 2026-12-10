@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- A besieged city's panel shows how long it has been besieged, its food and its wall damage. Disbanding, losing or withdrawing the besieging army ends the siege straight away.
 - A besieged city shows a dashed dark-red ring of siege lines with tents, getting stronger as its food runs out. The army panel says which city an army besieges.
 - Ordering an army onto an enemy city now offers Attack, Siege or Withdraw. Clicking a city you besiege shows the siege: its turn, the food left and what it eats, the walls, and whether the garrison is starving, with Attack and Lift siege. After End turn the HUD says when a besieged city starts starving, surrenders, or the siege ends.
 - Each season of a siege the city eats its food store (half the food on and around it, plus its stores); once the food is gone its garrison starves. Walls wear down, faster with sappers. A starving city with a garrison under half strength surrenders. Foraging or ravaging around a besieged city shortens its food. A besieged city doesn't grow or refill its garrison; after a siege its walls repair and its food refills slowly.
