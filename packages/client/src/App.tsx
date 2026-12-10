@@ -8,8 +8,9 @@ import { CityPanel } from './ui/CityPanel'
 import { ArmyPanel } from './ui/ArmyPanel'
 import { cityInfo } from './ui/cityInfo'
 import { armyInfo } from './ui/armyInfo'
-import { assaultInfo, assaultPrompt } from './ui/assaultInfo'
-import { StanceDialog } from './ui/StanceDialog'
+import { attackDialog, attackPrompt } from './ui/attackDialog'
+import { AttackDialog } from './ui/AttackDialog'
+import { turnNews } from './ui/news'
 import { BattleReportScreen } from './ui/BattleReportScreen'
 import { planPreview } from './preview'
 
@@ -32,12 +33,14 @@ export function App() {
 
   const cityPanel = selectedCityId ? cityInfo(state, selectedCityId) : null
   const armyPanel = selectedId ? armyInfo(state, selectedId) : null
-  const assault = selectedId && assaultTarget ? assaultInfo(state, selectedId, assaultTarget) : null
+  const assault = selectedId && assaultTarget ? attackDialog(state, selectedId, assaultTarget) : null
   const modalOpen = assault !== null || report !== null
 
   const endTurn = () => {
+    const before = store.getState()
     store.dispatch({ type: 'endTurn' })
-    setMessage(null)
+    const news = turnNews(before, store.getState())
+    setMessage(news.length > 0 ? news.join(' ') : null)
   }
 
   const deselect = () => {
@@ -71,7 +74,7 @@ export function App() {
     const result = store.dispatch({ type: 'moveArmy', armyId: selectedId, to: hex })
     setMessage(result.ok ? null : result.error)
     if (result.ok && town && town.factionId !== state.playerFactionId) {
-      const prompt = assaultPrompt(store.getState(), selectedId, town.id)
+      const prompt = attackPrompt(store.getState(), selectedId, town.id)
       if (prompt.open) setAssaultTarget(town.id)
       else if (prompt.message) setMessage(prompt.message)
     }
@@ -87,6 +90,18 @@ export function App() {
     const army = result.state.armies[selectedId]
     if (!army) deselect()
     else setSelectedCityId(result.state.map.settlements.find(s => hexKey(s.hex) === hexKey(army.hex))?.id ?? null)
+  }
+  const besiege = () => {
+    if (!selectedId || !assaultTarget) return
+    const result = store.dispatch({ type: 'siege', armyId: selectedId, settlementId: assaultTarget })
+    setAssaultTarget(null)
+    setMessage(result.ok ? null : result.error)
+  }
+  const lift = () => {
+    if (!assaultTarget) return
+    const result = store.dispatch({ type: 'liftSiege', settlementId: assaultTarget })
+    setAssaultTarget(null)
+    setMessage(result.ok ? null : result.error)
   }
   const withdraw = () => {
     if (!selectedId || !assaultTarget) return
@@ -161,7 +176,7 @@ export function App() {
           />}
       </div>
       <Hud state={state} message={message} onEndTurn={endTurn} onSave={save} onLoad={load} />
-      {assault && <StanceDialog info={assault} onAttack={fight} onWithdraw={withdraw} />}
+      {assault && <AttackDialog info={assault} onAttack={fight} onSiege={besiege} onWithdraw={withdraw} onLift={lift} />}
       {report && <BattleReportScreen report={report} onClose={() => setReport(null)} />}
     </>
   )

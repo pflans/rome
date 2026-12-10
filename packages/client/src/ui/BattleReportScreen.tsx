@@ -1,6 +1,6 @@
 import type { BattleReport } from 'sim'
 import { button } from './Hud'
-import { modal } from './StanceDialog'
+import { modal } from './AttackDialog'
 
 interface Props {
   report: BattleReport
