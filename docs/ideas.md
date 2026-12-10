@@ -6,6 +6,8 @@ Ideas parked for a later brainstorming session. Nothing here is decided. Each en
 
 ## Battle system alternatives
 
+**Status (2026-12-10):** later, as a separate project. Battles stay auto-resolved; the baggage train is passed into battles as a placeholder for a future system.
+
 Battles today are planned as auto-resolved battle lines (Milestone 2b). The parent spec keeps battle resolution behind one interface, `resolveBattle(input) → result` (`2026-12-08-campaign-design.md` §5.1), so either idea below could replace the auto-resolve module without touching the campaign rules.
 
 ### Battles as a deck-building card game (Slay the Spire style)
@@ -31,6 +33,8 @@ Questions:
 - Does it replace the battle lines of 2b, or sit beside them as an optional mode?
 
 ## Setting: 15th century instead of Rome
+
+**Status (2026-12-10):** the setting stays Rome for now; switching later is mostly data. The campaign model (supply, raiding, sieges, camp followers) is being designed for Milestone 3 in `superpowers/specs/2026-12-09-milestone-3-supply-sieges-design.md`.
 
 The core idea: in the 15th century commanders avoided pitched battles. One afternoon could destroy an army, kill a king, or bankrupt a realm through ransoms. Wars were won through logistics, economic attrition and control of strongpoints instead.
 
