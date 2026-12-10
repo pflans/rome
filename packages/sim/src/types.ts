@@ -114,6 +114,8 @@ export type Command =
   | { type: 'withdraw'; armyId: string; settlementId: string }
   | { type: 'forage'; armyId: string }
   | { type: 'ravage'; armyId: string }
+  | { type: 'hireFollower'; settlementId: string; followerId: string; armyId?: string }
+  | { type: 'dismissFollower'; armyId: string; index: number }
 export type CommandResult =
   | { ok: true; state: GameState; /** Set when the command fought a battle. */ battle?: BattleReport }
   | { ok: false; state: GameState; error: string }
