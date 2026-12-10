@@ -1,0 +1,12 @@
+# Portainer stack for the game. Deploy it as a Git repository stack (see docs/deploy.md);
+# Portainer then rebuilds and restarts it whenever main changes.
+services:
+  rome:
+    build:
+      context: .
+    image: rome:latest
+    # Rebuild from the checked-out source on every (re)deploy instead of reusing an old image.
+    pull_policy: build
+    ports:
+      - "${ROME_PORT:-8080}:80"
+    restart: unless-stopped

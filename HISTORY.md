@@ -1,5 +1,10 @@
 # History
 
+## 2026-12-10: Hosting in Portainer
+
+- Added a Dockerfile (tests and typecheck run inside the build, then nginx serves the built client), `docker-compose.yml` for a Portainer Git repository stack with `pull_policy: build`, and GitHub Actions CI that tests and test-builds the image. Portainer polls `main` every 5 minutes and rebuilds on change; setup steps are in `docs/deploy.md`.
+- Not verified here: this machine has no Docker, so the first real image build is the CI run on GitHub and the first Portainer deploy.
+
 ## 2026-12-10: Milestone 3a, supply and raiding
 
 - Brainstormed with Pat: the game takes a 15th-century model of war (supply, raiding, sieges, rare decisive battles) while the setting stays Rome for now. Pat's reason: Rome: Total War already covers Rome, and the 15th century is less explored, with richer units. Switching setting later should be mostly data, so rules name effects, never Roman things. Design: `docs/superpowers/specs/2026-12-09-milestone-3-supply-sieges-design.md`, split into 3a supply and raiding (this plan), 3b sieges, 3c empire pressures.
