@@ -41,7 +41,7 @@ test('income and upkeep', () => {
 
 test('endTurn applies income minus upkeep and grows cities', () => {
   const g = endTurn(game())
-  expect(g.treasury).toBe(1140)
+  expect(g.treasury).toBe(1110)
   expect(city(g, 'rome').population).toBe(10080)
 })
 
@@ -51,7 +51,7 @@ test('endTurn grows independent cities too', () => {
 
 test('no desertion when the treasury covers upkeep', () => {
   const g = endTurn(game({ treasury: 0 }))
-  expect(g.treasury).toBe(140)
+  expect(g.treasury).toBe(110)
   expect(g.armies.legio!.units.map(u => u.men)).toEqual([300, 300])
 })
 

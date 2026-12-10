@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Armies carry a baggage train of food and eat from it every season (one food per 100 men). An empty train means men starve. Next to one of your cities the train refills, buying food at 5 gold each with what the treasury can spare. The land holds food too, and stripped land regrows over the seasons.
 - Ordering your army onto an enemy city opens a stance dialog (Attack, Hold, Withdraw) showing both sides. A battle report follows with the story of the fight, casualties per unit and the abilities that mattered. Cities are coloured by owner, so a captured city turns Roman red.
 - Independent cities hold one more unit than before (a town now has three), so Legio I alone takes most towns but not every one, and not Capua.
 - Armies can assault independent cities. Marching onto an enemy city stops next to it; the battle between deployed lines is seeded, and a win captures the city (it keeps 85% of its people, its garrison is gone). Withdrawing falls back away from the city with the movement left. A garrison that beats you back is at full strength again next season, and ordering an assault the army can't make says why.

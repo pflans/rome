@@ -1,4 +1,4 @@
-import { hexDistance, hexKey, type Hex } from './hex'
+import { hexDistance, hexKey, parseHexKey, type Hex } from './hex'
 import type { Army, FollowerEffect, GameState, Season, SupplyRules } from './types'
 
 export const BASE_MOVEMENT = 24
@@ -54,4 +54,50 @@ export function armyMen(army: Army): number {
 /** Food an army eats in a season: one per 100 men, rounded up. */
 export function foodEaten(army: Army): number {
   return Math.ceil(armyMen(army) / 100)
+}
+
+/**
+ * End of season, after the economy: every army eats (starving if its train is short), smiths heal,
+ * the player's armies next to their own cities refill from the treasury, then the land regrows.
+ */
+export function applySeasonSupply(state: GameState): GameState {
+  let treasury = state.treasury
+  const armies: Record<string, Army> = {}
+  for (const [id, army] of Object.entries(state.armies)) {
+    const need = foodEaten(army)
+    let units = army.units
+    let food = army.train.food
+    if (food >= need) {
+      food -= need
+    } else {
+      food = 0
+      units = units.map(u => ({ ...u, men: u.men - Math.max(1, Math.floor(u.men * STARVE_RATE)) })).filter(u => u.men > 0)
+    }
+    if (units.length === 0 && army.units.length > 0) continue
+    const heal = followerTotal(state, army, 'heal')
+    if (heal > 0) {
+      units = units.map(u => {
+        const full = state.unitDefs[u.defId]!.men
+        return u.men < full ? { ...u, men: Math.min(full, u.men + Math.floor(full * heal)) } : u
+      })
+    }
+    let next: Army = { ...army, units, train: { ...army.train, food } }
+    const home = state.map.settlements.some(s => s.factionId === army.factionId && hexDistance(s.hex, army.hex) <= 1)
+    if (army.factionId === state.playerFactionId && home) {
+      const bought = Math.max(0, Math.min(trainCapacity(state, next) - food, Math.floor(treasury / FOOD_PRICE)))
+      treasury -= bought * FOOD_PRICE
+      next = { ...next, train: { ...next.train, food: food + bought } }
+    }
+    armies[id] = next
+  }
+  const foodMap: GameState['food'] = {}
+  const scars: GameState['scars'] = {}
+  for (const [k, amount] of Object.entries(state.food)) {
+    const cap = foodCap(state, parseHexKey(k))
+    const grown = Math.min(cap, amount + Math.ceil(cap * REGROW_SHARE[state.season]))
+    foodMap[k] = grown
+    const scar = state.scars[k]
+    if (scar && grown < cap) scars[k] = scar
+  }
+  return { ...state, treasury, armies, food: foodMap, scars }
 }

@@ -5,7 +5,7 @@ import { applySeasonEconomy } from './economy'
 import { disband, recruit } from './recruit'
 import { assault, withdraw } from './assault'
 import { garrisonDefIds, tierOf } from './city'
-import { armyMovement, BASE_MOVEMENT, BASE_TRAIN_CAPACITY, DEFAULT_SUPPLY, foodCap } from './supply'
+import { applySeasonSupply, armyMovement, BASE_MOVEMENT, BASE_TRAIN_CAPACITY, DEFAULT_SUPPLY, foodCap } from './supply'
 import { parseHexKey } from './hex'
 import type { Army, Command, CommandResult, Faction, FollowerDef, GameState, MapData, Season, SupplyRules, Unit, UnitDef } from './types'
 
@@ -110,7 +110,7 @@ export function restoreGarrisons(state: GameState): GameState {
 }
 
 function endTurn(base: GameState): GameState {
-  const state = restoreGarrisons(applySeasonEconomy(base))
+  const state = restoreGarrisons(applySeasonSupply(applySeasonEconomy(base)))
   const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length]!
   const armies: Record<string, Army> = {}
   for (const [id, a] of Object.entries(state.armies)) armies[id] = { ...a, movementLeft: armyMovement(a) }
