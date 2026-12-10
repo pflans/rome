@@ -1,5 +1,5 @@
 import type { GameState } from 'sim'
-import { treasuryLine } from './format'
+import { supplyWarnings, treasuryLine } from './format'
 
 interface Props {
   state: GameState
@@ -31,6 +31,9 @@ export function Hud({ state, message, onEndTurn, onSave, onLoad }: Props) {
       <div style={{ fontSize: 20 }}>{seasonLabel(state)}</div>
       <div style={{ fontSize: 13, opacity: 0.75 }}>Turn {state.turn + 1}</div>
       <div style={{ fontSize: 14, margin: '4px 0 8px' }}>{treasuryLine(state)}</div>
+      {supplyWarnings(state).map(w => (
+        <div key={w} style={{ fontSize: 13, color: '#8b3a2b', marginBottom: 4 }}>{w}</div>
+      ))}
       <div style={{ display: 'flex', gap: 6 }}>
         <button style={{ ...button, fontWeight: 'bold' }} onClick={onEndTurn}>End turn</button>
         <button style={button} onClick={onSave}>Save</button>

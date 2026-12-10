@@ -1,5 +1,13 @@
 # History
 
+## 2026-12-10: Milestone 3a, supply and raiding
+
+- Brainstormed with Pat: the game takes a 15th-century model of war (supply, raiding, sieges, rare decisive battles) while the setting stays Rome for now. Pat's reason: Rome: Total War already covers Rome, and the 15th century is less explored, with richer units. Switching setting later should be mostly data, so rules name effects, never Roman things. Design: `docs/superpowers/specs/2026-12-09-milestone-3-supply-sieges-design.md`, split into 3a supply and raiding (this plan), 3b sieges, 3c empire pressures.
+- Pat's decisions: sieges run two clocks, food against walls; siege progress stays with the city; raiding weakens but never takes a city; a ravaged mark stays with a city after capture; camp followers are hired kinds; card or tactical battles come later, with the baggage train as a placeholder in battles; ravaged land shows smoke and foraged land a bare fruit tree. Parked in `docs/ideas.md`: a war chest carried in the baggage train.
+- Built `docs/superpowers/plans/2026-12-10-milestone-3a-supply-raiding.md` (7 tasks, inline). Sim: food on every land hex (regrows a quarter of its cap a season, none in winter), baggage trains (20 food, an army eats 1 per 100 men a season, 10% of men starve per season when empty), automatic refill next to home at 5 gold a food within what the treasury can pay, Forage and Ravage orders, scars on stripped hexes, ravaged and foraged marks on cities, four camp follower kinds from `data/supply/supply.json`, surgeons after assaults, and the train passed into battles. Save format version 4.
+- Client: food and followers in the army panel with Forage, Ravage and Dismiss; hiring and ravaged status in the city panel; HUD supply warnings; smoke and bare-tree icons. Checked by hand in headless Chromium: hired sutlers (capacity 30, movement 22), marched away, ate 8 a season, foraged back to full with bare trees on the map, starved after four more seasons (750 to 675 men); ravaged Etruscan land for loot with smoke on the map, and Caere showed "Ravaged: 4 more seasons"; Save and Load still work.
+- Open: all supply numbers are first guesses; the HUD stays quiet for armies next to their own city, even if the treasury can't pay for food.
+
 ## 2026-12-09: Milestone 2b, war
 
 - Built `docs/superpowers/plans/2026-12-09-milestone-2b-war.md` (7 tasks, executed inline), from the Milestone 2 design. Milestone 2 is complete.

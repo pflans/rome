@@ -1,6 +1,7 @@
 import { AlphaFilter, Container, Graphics, Text } from 'pixi.js'
 import { hexKey, hexToPixel, neighbors, parseHexKey, tierOf, type GameState, type Hex, type MapData } from 'sim'
 import { settlementIcon } from './icons'
+import { visibleScars } from './scars'
 import type { PathPreview } from '../preview'
 
 export interface DrawOptions {
@@ -142,6 +143,15 @@ export function drawMap(container: Container, state: GameState, opts: DrawOption
   }
   container.addChild(roads)
 
+  // Scars sit under towns and armies so they never hide them.
+  const scars = new Graphics()
+  for (const { hex, scar } of visibleScars(state)) {
+    const { x, y } = px(hex)
+    if (scar === 'ravaged') drawSmoke(scars, x, y, size)
+    else drawBareTree(scars, x, y, size)
+  }
+  container.addChild(scars)
+
   const towns = new Graphics()
   container.addChild(towns)
   for (const s of state.map.settlements) {
@@ -217,4 +227,25 @@ export function drawMap(container: Container, state: GameState, opts: DrawOption
     armies.poly([x - 5, y - 14, x + 9, y - 14, x + 6, y - 9, x + 9, y - 4, x - 5, y - 4]).fill(color).stroke({ width: 1, color: COLORS.label })
   }
   container.addChild(armies)
+}
+
+/** Ravaged land: a dark ember with three grey puffs of growing size rising and drifting right. */
+function drawSmoke(g: Graphics, x: number, y: number, size: number): void {
+  const s = size / 24
+  g.ellipse(x, y + 6 * s, 4 * s, 2 * s).fill({ color: 0x3a2418, alpha: 0.9 })
+  g.circle(x + 1 * s, y + 1 * s, 2.5 * s).fill({ color: 0x6e6a64, alpha: 0.75 })
+  g.circle(x + 3 * s, y - 4 * s, 3.5 * s).fill({ color: 0x86817a, alpha: 0.6 })
+  g.circle(x + 6 * s, y - 10 * s, 4.5 * s).fill({ color: 0x9e9a93, alpha: 0.45 })
+}
+
+/** Foraged land: a fruit tree with bare branches and no fruit. */
+function drawBareTree(g: Graphics, x: number, y: number, size: number): void {
+  const s = size / 24
+  const trunk = 0x6b4a2b
+  g.moveTo(x, y + 8 * s).lineTo(x, y - 2 * s).stroke({ width: 2 * s, color: trunk, cap: 'round' })
+  g.moveTo(x, y + 1 * s).lineTo(x - 5 * s, y - 5 * s).stroke({ width: 1.3 * s, color: trunk, cap: 'round' })
+  g.moveTo(x, y - 1 * s).lineTo(x + 5 * s, y - 6 * s).stroke({ width: 1.3 * s, color: trunk, cap: 'round' })
+  g.moveTo(x, y - 2 * s).lineTo(x - 1 * s, y - 8 * s).stroke({ width: 1.1 * s, color: trunk, cap: 'round' })
+  g.moveTo(x - 3 * s, y - 3 * s).lineTo(x - 5 * s, y - 2 * s).stroke({ width: 0.9 * s, color: trunk, cap: 'round' })
+  g.moveTo(x + 3 * s, y - 4 * s).lineTo(x + 6 * s, y - 3 * s).stroke({ width: 0.9 * s, color: trunk, cap: 'round' })
 }

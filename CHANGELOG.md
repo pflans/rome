@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- The map shows smoke rising from ravaged land and bare fruit trees on foraged land until it grows back. The HUD warns when an army away from home has food for two seasons or less, and when it is starving.
 - The army panel shows food left and for how many seasons, camp followers with Dismiss, and Forage and Ravage buttons (greyed out with the reason). The city panel offers camp followers for hire and shows how long a city stays ravaged.
 - Battle reports say how many men surgeons saved, and when an army is wiped out, that its baggage train was taken.
 - Camp followers: in your own city, hire up to 4 groups into the army standing there. Sutlers carry more food, smiths mend wounded units, sappers will dig siege works, and surgeons save men after battles. Each group costs upkeep and 2 movement; a second group of the same kind adds half as much.
