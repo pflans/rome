@@ -57,6 +57,12 @@ export interface Settlement {
   ravagedUntil?: number
   /** Foraged around while state.turn < foragedUntil: slower growth. */
   foragedUntil?: number
+  /** Present while the city is besieged. */
+  siege?: { armyId: string; turns: number }
+  /** Food left for a siege; set the first time the city is besieged, then kept. */
+  siegeFood?: number
+  /** Wall defense knocked off by sieges; kept between sieges and repaired slowly. */
+  wallDamage?: number
 }
 export interface Province { id: string; name: string; settlementId: string }
 /** Consecutive hexes in `path` are adjacent. */
