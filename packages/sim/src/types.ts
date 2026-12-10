@@ -77,6 +77,8 @@ export interface Train {
   food: number
   /** Follower def ids, in hiring order. */
   followers: string[]
+  /** Food bought from the treasury at the end of last season. */
+  bought?: number
 }
 export type Scar = 'ravaged' | 'foraged'
 export interface Faction { id: string; name: string; culture: string; isPlayer: boolean }

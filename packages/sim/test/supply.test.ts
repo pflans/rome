@@ -2,7 +2,7 @@ import { test, expect } from 'vitest'
 import { createGame } from '../src/game'
 import { parseMap } from '../src/map/parse'
 import { offsetToAxial as at } from '../src/hex'
-import { armyMovement, foodCap, foodEaten, followerTotal, trainCapacity } from '../src/supply'
+import { armyMovement, expectedFoodCost, foodCap, foodEaten, followerTotal, trainCapacity } from '../src/supply'
 import type { Army, GameState, SupplyRules } from '../src/types'
 
 const rules: SupplyRules = {
@@ -135,4 +135,28 @@ test('ravaged and foraged cities grow half as fast', () => {
   expect(endTurn(s).map.settlements[0]!.population).toBe(10080)
   expect(endTurn(mark({ ravagedUntil: 4 })).map.settlements[0]!.population).toBe(10040)
   expect(endTurn(mark({ foragedUntil: 2 })).map.settlements[0]!.population).toBe(10040)
+})
+
+test('an army at home with an empty train buys food before it eats', () => {
+  const n = endTurn(setArmy(home(), { train: { food: 0, followers: [] } }))
+  expect(n.armies.x!.units.map(u => u.men)).toEqual([300, 300])
+  expect(n.armies.x!.train.food).toBe(20)
+  expect(n.treasury).toBe(1002 - (20 + 6) * 5)
+})
+
+test('smiths do not heal a starving army', () => {
+  const s = setArmy(home({ col: 5 }), { train: { food: 0, followers: ['smiths'] } })
+  expect(endTurn(s).armies.x!.units.map(u => u.men)).toEqual([270, 270])
+})
+
+test('the train records what it bought last season', () => {
+  expect(endTurn(home()).armies.x!.train.bought).toBe(6)
+  expect(endTurn(home({ col: 5 })).armies.x!.train.bought).toBe(0)
+})
+
+test('expectedFoodCost prices next season food for armies at home', () => {
+  const s = home()
+  expect(expectedFoodCost(s)).toBe(6 * 5)
+  expect(expectedFoodCost(setArmy(s, { train: { food: 4, followers: [] } }))).toBe((20 - 4 + 6) * 5)
+  expect(expectedFoodCost(home({ col: 5 }))).toBe(0)
 })

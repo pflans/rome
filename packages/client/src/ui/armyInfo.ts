@@ -8,6 +8,8 @@ export interface ArmyInfo {
   movementLeft: number
   food: number
   capacity: number
+  /** Food bought from the treasury at the end of last season. */
+  bought: number
   /** Whole seasons the train lasts; null when the army eats nothing. */
   seasonsLeft: number | null
   followers: { index: number; name: string }[]
@@ -28,6 +30,7 @@ export function armyInfo(state: GameState, armyId: string): ArmyInfo | null {
     totalMen: units.reduce((sum, u) => sum + u.men, 0),
     movementLeft: army.movementLeft,
     food: army.train.food,
+    bought: army.train.bought ?? 0,
     capacity: trainCapacity(state, army),
     seasonsLeft: eats === 0 ? null : Math.floor(army.train.food / eats),
     followers: army.train.followers.map((id, index) => ({ index, name: state.supply.followers[id]?.name ?? id })),

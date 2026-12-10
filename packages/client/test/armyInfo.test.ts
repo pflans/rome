@@ -53,3 +53,9 @@ test('follower names', () => {
   expect(armyInfo(withTrain(14, ['sutlers', 'sutlers']), 'a')!.followers).toEqual([
     { index: 0, name: 'Sutlers' }, { index: 1, name: 'Sutlers' }])
 })
+
+test('food bought last season', () => {
+  const s = { ...fed, armies: { a: { ...fed.armies.a!, train: { food: 20, followers: [], bought: 8 } } } }
+  expect(armyInfo(s, 'a')!.bought).toBe(8)
+  expect(armyInfo(withTrain(20), 'a')!.bought).toBe(0)
+})

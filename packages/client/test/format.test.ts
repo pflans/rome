@@ -14,7 +14,7 @@ const state = (o: { city: boolean; units: string[]; treasury: number }) => creat
   }, defs)
 
 test('treasury line with positive net', () => {
-  expect(treasuryLine(state({ city: true, units: ['hastati', 'hastati'], treasury: 1140 }))).toBe('Treasury 1,140 denarii (+140 a season)')
+  expect(treasuryLine(state({ city: true, units: ['hastati', 'hastati'], treasury: 1140 }))).toBe('Treasury 1,140 denarii (+110 a season)')
 })
 test('treasury line with negative net', () => {
   expect(treasuryLine(state({ city: false, units: ['hastati'], treasury: 50 }))).toBe('Treasury 50 denarii (−30 a season)')
