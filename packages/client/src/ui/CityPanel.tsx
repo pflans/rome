@@ -19,9 +19,11 @@ export function CityPanel({ info, onRecruit, onHire }: Props) {
       {info.ravagedSeasons > 0 && (
         <div style={{ fontSize: 13, color: '#8b3a2b' }}>Ravaged: {info.ravagedSeasons} more {info.ravagedSeasons === 1 ? 'season' : 'seasons'}</div>
       )}
-      <div style={{ fontSize: 13 }}>
-        Garrison: {info.garrison.length === 0 ? 'none' : info.garrison.map(g => `${g.name} (${g.men})`).join(', ')}
-      </div>
+      {info.garrison && (
+        <div style={{ fontSize: 13 }}>
+          Garrison: {info.garrison.length === 0 ? 'none' : info.garrison.map(g => `${g.name} (${g.men})`).join(', ')}
+        </div>
+      )}
       {info.recruit && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
           <div style={{ fontSize: 13, opacity: 0.8 }}>Recruit</div>

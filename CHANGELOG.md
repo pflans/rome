@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- An army standing in one of your cities is that city's garrison. Your own cities no longer show a "Garrison: none" line; enemy cities still show their garrison.
 - The army panel shows how much food it bought last season, and the treasury forecast includes food your armies at home will buy.
 - The map shows smoke rising from ravaged land and bare fruit trees on foraged land until it grows back. The HUD warns when an army away from home has food for two seasons or less, and when it is starving.
 - The army panel shows food left and for how many seasons, camp followers with Dismiss, and Forage and Ravage buttons (greyed out with the reason). The city panel offers camp followers for hire and shows how long a city stays ravaged.

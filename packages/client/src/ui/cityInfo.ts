@@ -1,4 +1,4 @@
-import { hexKey, hireCheck, recruitCheck, tierOf, type GameState, type Tier } from 'sim'
+import { cityGarrison, hexKey, hireCheck, recruitCheck, tierOf, type GameState, type Tier } from 'sim'
 
 export interface CityInfo {
   id: string
@@ -7,7 +7,8 @@ export interface CityInfo {
   culture: string
   tier: Tier
   population: number
-  garrison: { name: string; men: number }[]
+  /** Enemy garrison as scouted; null for your own cities, whose garrison is any army standing in them. */
+  garrison: { name: string; men: number }[] | null
   /** One row per unit the owner's culture can field; null for cities that are not yours. */
   recruit: { defId: string; name: string; gold: number; men: number; blocked: string | null }[] | null
   /** Seasons left on a ravaged mark; 0 when not ravaged. */
@@ -31,7 +32,7 @@ export function cityInfo(state: GameState, settlementId: string): CityInfo | nul
     culture: owner?.culture ?? 'unknown',
     tier: tierOf(city.population),
     population: city.population,
-    garrison: city.garrison.map(u => ({ name: state.unitDefs[u.defId]!.name, men: u.men })),
+    garrison: mine ? null : cityGarrison(state, city).map(u => ({ name: state.unitDefs[u.defId]!.name, men: u.men })),
     recruit: mine
       ? defs
           .filter(def => def.culture === owner?.culture)

@@ -79,3 +79,8 @@ test('ravagedSeasons counts down', () => {
 test('foreign city has no hire list', () => {
   expect(cityInfo(armyInRome(), 'near')!.hire).toBeNull()
 })
+
+test('own city has no garrison line; a foreign city keeps it', () => {
+  expect(cityInfo(state(), 'rome')!.garrison).toBeNull()
+  expect(cityInfo(state(), 'near')!.garrison).not.toBeNull()
+})

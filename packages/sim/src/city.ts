@@ -1,4 +1,5 @@
-import type { Season, Tier, UnitDef } from './types'
+import { hexKey } from './hex'
+import type { GameState, Season, Settlement, Tier, Unit, UnitDef } from './types'
 
 export const TIER_ORDER: Tier[] = ['village', 'town', 'city', 'large_city', 'metropolis']
 export const TIER_MIN: Record<Tier, number> = { village: 0, town: 2000, city: 6000, large_city: 12000, metropolis: 20000 }
@@ -40,4 +41,16 @@ export function garrisonDefIds(culture: string, tier: Tier, defs: UnitDef[]): st
   if (roster.length === 0) return []
   const count = TIER_ORDER.indexOf(tier) + 2
   return Array.from({ length: count }, (_, i) => roster[i % roster.length]!.id)
+}
+
+/**
+ * Units defending a city: its stored garrison (independents) plus every unit of the owner's armies standing in it.
+ * An army on its own city's hex counts as that city's garrison automatically.
+ */
+export function cityGarrison(state: GameState, city: Settlement): Unit[] {
+  const here = hexKey(city.hex)
+  const stationed = Object.values(state.armies)
+    .filter(a => a.factionId === city.factionId && hexKey(a.hex) === here)
+    .flatMap(a => a.units)
+  return [...city.garrison, ...stationed]
 }

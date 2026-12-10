@@ -46,3 +46,21 @@ test('garrisonDefIds cycles the culture roster: two units for a village, one mor
   expect(garrisonDefIds('gallic', 'village', defs)).toEqual(['a', 'b'])
   expect(garrisonDefIds('punic', 'city', defs)).toEqual([])
 })
+
+test("cityGarrison counts the owner's armies standing in the city", async () => {
+  const { cityGarrison } = await import('../src/city')
+  const { createGame } = await import('../src/game')
+  const { parseMap } = await import('../src/map/parse')
+  const s = createGame(parseMap('....\n', [{ id: 'r', name: 'R', col: 0, row: 0, factionId: 'romans', population: 3000 }], []), {
+    playerFactionId: 'romans',
+    factions: [{ id: 'romans', name: 'Rome', culture: 'roman', isPlayer: true }, { id: 'gauls', name: 'Gauls', culture: 'gallic', isPlayer: false }],
+    armies: [
+      { id: 'in', name: 'In', factionId: 'romans', col: 0, row: 0, units: ['v'] },
+      { id: 'out', name: 'Out', factionId: 'romans', col: 2, row: 0, units: ['v'] },
+      { id: 'foe', name: 'Foe', factionId: 'gauls', col: 0, row: 0, units: ['v'] },
+    ],
+  }, [def('v', 'roman')])
+  expect(cityGarrison(s, s.map.settlements[0]!)).toEqual(s.armies.in!.units)
+  const moved = { ...s, armies: { out: s.armies.out!, foe: s.armies.foe! } }
+  expect(cityGarrison(moved, moved.map.settlements[0]!)).toEqual([])
+})
