@@ -9,7 +9,7 @@ test('save round-trips', () => expect(deserialize(serialize(g))).toEqual({ ok: t
 
 test('deserialize rejects bad json and wrong version', () => {
   expect(deserialize('{nope').ok).toBe(false)
-  const wrong = deserialize(JSON.stringify({ ...g, version: 4 }))
+  const wrong = deserialize(JSON.stringify({ ...g, version: 5 }))
   expect(wrong.ok).toBe(false)
   if (!wrong.ok) expect(wrong.error).toContain('version')
 })
@@ -57,5 +57,16 @@ test('deserialize rejects version 2 saves', () => {
 
 test('deserialize rejects a save missing rngSeed', () => {
   const { rngSeed: _gone, ...rest } = g
+  expect(deserialize(JSON.stringify(rest)).ok).toBe(false)
+})
+
+test('deserialize rejects version 3 saves', () => {
+  const old = deserialize(JSON.stringify({ ...g, version: 3 }))
+  expect(old.ok).toBe(false)
+  if (!old.ok) expect(old.error).toContain('version')
+})
+
+test('deserialize rejects a save missing food', () => {
+  const { food: _gone, ...rest } = g
   expect(deserialize(JSON.stringify(rest)).ok).toBe(false)
 })

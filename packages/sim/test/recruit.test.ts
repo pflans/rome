@@ -123,3 +123,8 @@ test('disband far from any city loses the men', () => {
 test('disband unknown army errors', () => {
   expect(run(game(), { type: 'disband', armyId: 'nope' })).toMatchObject({ ok: false, error: 'No such army' })
 })
+
+test('a recruited new army starts with an empty train', () => {
+  const s = ok(run(game({ armyAt: [3, 1] }), rec('legion')))
+  expect(s.armies.a1!.train).toEqual({ food: 0, followers: [] })
+})

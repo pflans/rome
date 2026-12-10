@@ -1,0 +1,48 @@
+{
+  "terrainFood": {
+    "water": 0,
+    "plains": 6,
+    "forest": 3,
+    "hills": 3,
+    "marsh": 2,
+    "mountains": 1
+  },
+  "followers": [
+    {
+      "id": "sutlers",
+      "name": "Sutlers",
+      "gold": 300,
+      "upkeep": 20,
+      "effect": {
+        "capacity": 10
+      }
+    },
+    {
+      "id": "smiths",
+      "name": "Smiths",
+      "gold": 400,
+      "upkeep": 25,
+      "effect": {
+        "heal": 0.1
+      }
+    },
+    {
+      "id": "sappers",
+      "name": "Sappers",
+      "gold": 300,
+      "upkeep": 20,
+      "effect": {
+        "siegeWork": 1
+      }
+    },
+    {
+      "id": "surgeons",
+      "name": "Surgeons",
+      "gold": 400,
+      "upkeep": 25,
+      "effect": {
+        "battleSurvival": 0.25
+      }
+    }
+  ]
+}

@@ -2,6 +2,8 @@ import { test, expect } from 'vitest'
 import { createGame, applyCommand, BASE_MOVEMENT } from '../src/game'
 import type { GameState } from '../src/types'
 import { parseMap } from '../src/map/parse'
+import { foodCap } from '../src/supply'
+import { parseHexKey } from '../src/hex'
 import { tinyMap, tinyScenario, tinyUnitDefs, deepFreeze, COMBAT } from './fixtures'
 
 const newGame = () => createGame(tinyMap(), tinyScenario, tinyUnitDefs)
@@ -13,7 +15,7 @@ const endTurn = (s: GameState) => {
 
 test('new game starts spring 270 BC turn 0', () => {
   const g = newGame()
-  expect(g).toMatchObject({ version: 3, turn: 0, year: -270, season: 'spring', playerFactionId: 'romans' })
+  expect(g).toMatchObject({ version: 4, turn: 0, year: -270, season: 'spring', playerFactionId: 'romans' })
   expect(g.armies.legio1).toMatchObject({ id: 'legio1', name: 'Legio I', factionId: 'romans', hex: { q: 0, r: 2 }, movementLeft: BASE_MOVEMENT })
 })
 
@@ -78,9 +80,8 @@ test('applyCommand does not mutate input', () => {
   expect(g).toEqual(before)
 })
 
-test('new game is version 3 with a seed', () => {
+test('new game has a seed', () => {
   const g = newGame()
-  expect(g.version).toBe(3)
   expect(g.rngSeed).toBe(1)
   expect(createGame(tinyMap(), { ...tinyScenario, seed: 42 }, tinyUnitDefs).rngSeed).toBe(42)
 })
@@ -100,4 +101,15 @@ test('independent garrisons recover to full strength at end of turn', () => {
 
 test('player cities get no garrison at end of turn', () => {
   expect(endTurn(gallicTown('romans')).map.settlements[0]!.garrison).toEqual([])
+})
+
+test('new game is version 4 with a full food map and trains', () => {
+  const g = newGame()
+  expect(g.version).toBe(4)
+  for (const [k, cell] of Object.entries(g.map.cells)) {
+    if (cell.terrain === 'water') continue
+    expect(g.food[k], k).toBe(foodCap(g, parseHexKey(k)))
+  }
+  expect(g.scars).toEqual({})
+  expect(g.armies.legio1!.train).toEqual({ food: 20, followers: [] })
 })

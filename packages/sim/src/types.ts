@@ -46,7 +46,18 @@ export type Stance = 'attack' | 'hold'
 export type FogState = 'unexplored' | 'explored' | 'visible'
 
 export interface HexCell { terrain: Terrain; provinceId: string | null }
-export interface Settlement { id: string; name: string; hex: Hex; factionId: string; population: number; garrison: Unit[] }
+export interface Settlement {
+  id: string
+  name: string
+  hex: Hex
+  factionId: string
+  population: number
+  garrison: Unit[]
+  /** Ravaged while state.turn < ravagedUntil: less tax, slower growth. Stays through a change of owner. */
+  ravagedUntil?: number
+  /** Foraged around while state.turn < foragedUntil: slower growth. */
+  foragedUntil?: number
+}
 export interface Province { id: string; name: string; settlementId: string }
 /** Consecutive hexes in `path` are adjacent. */
 export interface Road { id: string; tier: RoadTier; path: Hex[] }
@@ -58,10 +69,20 @@ export interface MapData {
   provinces: Province[]
   roads: Road[]
 }
+/** What a camp follower group adds. Effects are named, never the kinds, so the rules stay setting-free. */
+export interface FollowerEffect { capacity?: number; heal?: number; siegeWork?: number; battleSurvival?: number }
+export interface FollowerDef { id: string; name: string; gold: number; upkeep: number; effect: FollowerEffect }
+export interface SupplyRules { terrainFood: Record<Terrain, number>; followers: FollowerDef[] }
+export interface Train {
+  food: number
+  /** Follower def ids, in hiring order. */
+  followers: string[]
+}
+export type Scar = 'ravaged' | 'foraged'
 export interface Faction { id: string; name: string; culture: string; isPlayer: boolean }
-export interface Army { id: string; name: string; factionId: string; hex: Hex; movementLeft: number; units: Unit[] }
+export interface Army { id: string; name: string; factionId: string; hex: Hex; movementLeft: number; units: Unit[]; train: Train }
 export interface GameState {
-  version: 3
+  version: 4
   turn: number
   year: number
   season: Season
@@ -73,6 +94,11 @@ export interface GameState {
   /** State of the seeded generator; every battle advances it. */
   rngSeed: number
   unitDefs: Record<string, UnitDef>
+  supply: { terrainFood: Record<Terrain, number>; followers: Record<string, FollowerDef> }
+  /** Food on each land hex. */
+  food: Record<HexKey, number>
+  /** Hexes stripped by foraging or ravaging, until they regrow to their cap. */
+  scars: Record<HexKey, Scar>
   map: MapData
   factions: Faction[]
   armies: Record<string, Army>

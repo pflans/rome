@@ -38,7 +38,7 @@ export function recruit(state: GameState, settlementId: string, unitDefId: strin
   if (target) {
     army = target
   } else {
-    army = { id: `a${nextId}`, name: `Army ${nextId}`, factionId: city.factionId, hex: city.hex, movementLeft: 0, units: [] }
+    army = { id: `a${nextId}`, name: `Army ${nextId}`, factionId: city.factionId, hex: city.hex, movementLeft: 0, units: [], train: { food: 0, followers: [] } }
     nextId++
   }
   const unit = { id: `u${nextId++}`, defId: def.id, men: def.men }

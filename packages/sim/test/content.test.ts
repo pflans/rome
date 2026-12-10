@@ -116,3 +116,14 @@ test('abilities named in the spec exist', () => {
   has('gallic_warband', 'warcry')
   has('samnite_warriors', 'hill_fighters')
 })
+
+test('supply data covers every terrain and the four follower kinds', () => {
+  const supply = JSON.parse(read('supply/supply.json'))
+  expect(Object.keys(supply.terrainFood).sort()).toEqual(['forest', 'hills', 'marsh', 'mountains', 'plains', 'water'])
+  expect(supply.followers.map((f: { id: string }) => f.id)).toEqual(['sutlers', 'smiths', 'sappers', 'surgeons'])
+  for (const f of supply.followers) {
+    const fields = Object.values(f.effect) as number[]
+    expect(fields, f.id).toHaveLength(1)
+    expect(fields[0]).toBeGreaterThan(0)
+  }
+})

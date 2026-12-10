@@ -5,9 +5,11 @@ import { applySeasonEconomy } from './economy'
 import { disband, recruit } from './recruit'
 import { assault, withdraw } from './assault'
 import { garrisonDefIds, tierOf } from './city'
-import type { Army, Command, CommandResult, Faction, GameState, MapData, Season, Unit, UnitDef } from './types'
+import { armyMovement, BASE_MOVEMENT, BASE_TRAIN_CAPACITY, DEFAULT_SUPPLY, foodCap } from './supply'
+import { parseHexKey } from './hex'
+import type { Army, Command, CommandResult, Faction, FollowerDef, GameState, MapData, Season, SupplyRules, Unit, UnitDef } from './types'
 
-export const BASE_MOVEMENT = 24
+export { BASE_MOVEMENT } from './supply'
 const START_YEAR = -270
 const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter']
 
@@ -22,7 +24,7 @@ export interface Scenario {
   armies: Array<{ id: string; name: string; factionId: string; col: number; row: number; units?: string[] }>
 }
 
-export function createGame(map: MapData, scenario: Scenario, unitDefs: UnitDef[] = []): GameState {
+export function createGame(map: MapData, scenario: Scenario, unitDefs: UnitDef[] = [], supply: SupplyRules = DEFAULT_SUPPLY): GameState {
   const defs: Record<string, UnitDef> = {}
   for (const d of unitDefs) defs[d.id] = d
   let nextId = 1
@@ -32,7 +34,7 @@ export function createGame(map: MapData, scenario: Scenario, unitDefs: UnitDef[]
   for (const a of scenario.armies) {
     armies[a.id] = {
       id: a.id, name: a.name, factionId: a.factionId, hex: offsetToAxial(a.col, a.row),
-      movementLeft: BASE_MOVEMENT, units: (a.units ?? []).map(makeUnit),
+      movementLeft: BASE_MOVEMENT, units: (a.units ?? []).map(makeUnit), train: { food: BASE_TRAIN_CAPACITY, followers: [] },
     }
   }
   const settlements = map.settlements.map(s => {
@@ -42,8 +44,10 @@ export function createGame(map: MapData, scenario: Scenario, unitDefs: UnitDef[]
   })
   const fog: GameState['fog'] = {}
   for (const f of scenario.factions) fog[f.id] = {}
-  return updateAllFog({
-    version: 3,
+  const followers: Record<string, FollowerDef> = {}
+  for (const f of supply.followers) followers[f.id] = f
+  const base: GameState = {
+    version: 4,
     turn: 0,
     year: START_YEAR,
     season: 'spring',
@@ -52,11 +56,17 @@ export function createGame(map: MapData, scenario: Scenario, unitDefs: UnitDef[]
     nextId,
     rngSeed: scenario.seed ?? 1,
     unitDefs: defs,
+    supply: { terrainFood: supply.terrainFood, followers },
+    food: {},
+    scars: {},
     map: { ...map, settlements },
     factions: scenario.factions,
     armies,
     fog,
-  })
+  }
+  const food: GameState['food'] = {}
+  for (const [k, cell] of Object.entries(map.cells)) if (cell.terrain !== 'water') food[k] = foodCap(base, parseHexKey(k))
+  return updateAllFog({ ...base, food })
 }
 
 export function applyCommand(state: GameState, cmd: Command): CommandResult {
@@ -103,7 +113,7 @@ function endTurn(base: GameState): GameState {
   const state = restoreGarrisons(applySeasonEconomy(base))
   const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length]!
   const armies: Record<string, Army> = {}
-  for (const [id, a] of Object.entries(state.armies)) armies[id] = { ...a, movementLeft: BASE_MOVEMENT }
+  for (const [id, a] of Object.entries(state.armies)) armies[id] = { ...a, movementLeft: armyMovement(a) }
   return updateAllFog({
     ...state,
     turn: state.turn + 1,
