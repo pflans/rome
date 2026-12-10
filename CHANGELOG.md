@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Siege: an army next to an enemy city can settle in to starve it out instead of storming it. Moving the army or lifting the siege ends it, and the city keeps the food and walls it lost. Storming a besieged city faces its damaged walls and a starving garrison. The Hold stance is gone: attacking always means attacking hard.
 - An army standing in one of your cities is that city's garrison. Your own cities no longer show a "Garrison: none" line; enemy cities still show their garrison.
 - The army panel shows how much food it bought last season, and the treasury forecast includes food your armies at home will buy.
 - The map shows smoke rising from ravaged land and bare fruit trees on foraged land until it grows back. The HUD warns when an army away from home has food for two seasons or less, and when it is starving.

@@ -5,6 +5,7 @@ import { applySeasonEconomy } from './economy'
 import { disband, recruit } from './recruit'
 import { assault, withdraw } from './assault'
 import { forage, ravage } from './raid'
+import { liftSiege, siege } from './siege'
 import { dismissFollower, hireFollower } from './followers'
 import { garrisonDefIds, tierOf } from './city'
 import { applySeasonSupply, armyMovement, BASE_MOVEMENT, BASE_TRAIN_CAPACITY, DEFAULT_SUPPLY, foodCap } from './supply'
@@ -82,7 +83,11 @@ export function applyCommand(state: GameState, cmd: Command): CommandResult {
     case 'disband':
       return disband(state, cmd.armyId)
     case 'assault':
-      return assault(state, cmd.armyId, cmd.settlementId, cmd.stance)
+      return assault(state, cmd.armyId, cmd.settlementId)
+    case 'siege':
+      return siege(state, cmd.armyId, cmd.settlementId)
+    case 'liftSiege':
+      return liftSiege(state, cmd.settlementId)
     case 'withdraw':
       return withdraw(state, cmd.armyId, cmd.settlementId)
     case 'forage':

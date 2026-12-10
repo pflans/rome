@@ -24,7 +24,7 @@ test('parseArmy builds units and rejects unknown ids', () => {
 test('runBattleSeries is deterministic and its counts add up', () => {
   const input = {
     attacker: parseArmy('hastati:2,velites', defs), defender: parseArmy('gallic_warband:2', defs),
-    unitDefs: defs, stance: 'attack' as const, terrain: 'plains' as const, wallBonus: 0,
+    unitDefs: defs, terrain: 'plains' as const, wallBonus: 0,
   }
   const s = runBattleSeries(input, 50, 1)
   expect(runBattleSeries(input, 50, 1)).toEqual(s)

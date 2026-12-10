@@ -18,7 +18,7 @@ const a: Unit = { id: 'a1', defId: 'hastati', men: 300 }
 const l: Unit = { id: 'a2', defId: 'legionaries', men: 400 }
 const h: Unit = { id: 'd1', defId: 'gallic_horse', men: 150 }
 const w: Unit = { id: 'd2', defId: 'gallic_warband', men: 350 }
-const input: BattleInput = { attacker: [a, l], defender: [h, w], unitDefs: defs, stance: 'attack', terrain: 'plains', wallBonus: 2, seed: 1 }
+const input: BattleInput = { attacker: [a, l], defender: [h, w], unitDefs: defs, terrain: 'plains', wallBonus: 2, seed: 1 }
 const names = { attacker: 'Legio I', defender: 'Garrison of Ariminum', place: 'Ariminum' }
 const result = (o: Partial<BattleResult> = {}): BattleResult => ({
   winner: 'attacker', endedBy: 'rout', rounds: 4,

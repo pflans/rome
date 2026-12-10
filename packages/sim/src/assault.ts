@@ -1,11 +1,11 @@
-import { resolveBattle, WALL_DEFENSE, type BattleInput } from './battle'
+import { resolveBattle, type BattleInput } from './battle'
 import { battleReport } from './battleReport'
-import { tierOf } from './city'
 import { updateAllFog, updateFog } from './fog'
 import { hexDistance, hexKey, neighbors, type Hex } from './hex'
 import { isForeignSettlement, moveCost } from './movement'
 import { followerTotal } from './supply'
-import type { Army, CommandResult, GameState, Stance } from './types'
+import { effectiveWalls, isStarving, STARVING_MORALE } from './siege'
+import type { Army, CommandResult, GameState } from './types'
 
 /** Population a captured city keeps. */
 export const CAPTURE_POPULATION = 0.85
@@ -26,15 +26,16 @@ export function assaultCheck(state: GameState, armyId: string, settlementId: str
   return null
 }
 
-export function assault(state: GameState, armyId: string, settlementId: string, stance: Stance): CommandResult {
+export function assault(state: GameState, armyId: string, settlementId: string): CommandResult {
   const error = assaultCheck(state, armyId, settlementId)
   if (error) return { ok: false, state, error }
   const army = state.armies[armyId]!
   const city = state.map.settlements.find(s => s.id === settlementId)!
   const input: BattleInput = {
-    attacker: army.units, defender: city.garrison, unitDefs: state.unitDefs, stance,
+    attacker: army.units, defender: city.garrison, unitDefs: state.unitDefs,
     terrain: state.map.cells[hexKey(city.hex)]!.terrain,
-    wallBonus: WALL_DEFENSE[tierOf(city.population)], seed: state.rngSeed,
+    wallBonus: effectiveWalls(state, city), seed: state.rngSeed,
+    defenderMorale: isStarving(city) ? STARVING_MORALE : 1,
     trains: { attacker: army.train },
   }
   const result = resolveBattle(input)
@@ -53,7 +54,10 @@ export function assault(state: GameState, armyId: string, settlementId: string, 
   if (survivors.length > 0) armies[armyId] = { ...army, units: survivors, movementLeft: 0, hex: won ? city.hex : army.hex }
   const settlements = state.map.settlements.map(s => {
     if (s.id !== city.id) return s
-    if (won) return { ...s, factionId: army.factionId, population: Math.floor(s.population * CAPTURE_POPULATION), garrison: [] }
+    if (won) {
+      const { siege: _ended, ...rest } = s
+      return { ...rest, factionId: army.factionId, population: Math.floor(s.population * CAPTURE_POPULATION), garrison: [] }
+    }
     return { ...s, garrison: result.defender.filter(o => o.menAfter > 0).map(o => ({ ...o.unit, men: o.menAfter })) }
   })
   const next = updateAllFog({ ...state, rngSeed: result.seed, armies, map: { ...state.map, settlements } })

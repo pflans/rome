@@ -1,5 +1,6 @@
 import { hexDistance, hexKey, neighbors, parseHexKey, type Hex, type HexKey } from './hex'
 import { updateFog } from './fog'
+import { endSieges } from './siege'
 import type { CommandResult, GameState, RoadTier, Terrain } from './types'
 
 export const TERRAIN_COST: Record<Terrain, number | null> = {
@@ -115,5 +116,7 @@ export function moveArmy(state: GameState, armyId: string, to: Hex): CommandResu
     moved++
   }
   if (route.path.length > 0 && moved === 0) return { ok: false, state, error: 'No movement left' }
+  // Moving away lifts any siege this army was holding.
+  if (moved > 0) next = endSieges(next, s => s.siege?.armyId === armyId)
   return { ok: true, state: next }
 }

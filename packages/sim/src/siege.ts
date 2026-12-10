@@ -1,7 +1,8 @@
 import { WALL_DEFENSE } from './battle'
 import { garrisonDefIds, tierOf } from './city'
 import { hexesInRange, hexKey } from './hex'
-import type { GameState, Settlement } from './types'
+import { assaultCheck } from './assault'
+import type { CommandResult, GameState, Settlement } from './types'
 
 export const SIEGE_RING_RADIUS = 1
 /** Share of the ring's food a city can gather in when a siege starts. */
@@ -42,4 +43,42 @@ export function fullGarrisonMen(state: GameState, city: Settlement): number {
 
 export function isStarving(city: Settlement): boolean {
   return city.siege !== undefined && (city.siegeFood ?? 1) <= 0
+}
+
+/** Why this army can't start a siege of this city now, or null if it can. */
+export function siegeCheck(state: GameState, armyId: string, settlementId: string): string | null {
+  const error = assaultCheck(state, armyId, settlementId)
+  if (error) return error
+  if (state.map.settlements.find(s => s.id === settlementId)!.siege) return 'Already under siege'
+  return null
+}
+
+export function siege(state: GameState, armyId: string, settlementId: string): CommandResult {
+  const error = siegeCheck(state, armyId, settlementId)
+  if (error) return { ok: false, state, error }
+  const settlements = state.map.settlements.map(s => s.id === settlementId
+    ? { ...s, siege: { armyId, turns: 0 }, siegeFood: s.siegeFood ?? siegeFoodStock(state, s) }
+    : s)
+  const army = state.armies[armyId]!
+  return { ok: true, state: { ...state, map: { ...state.map, settlements }, armies: { ...state.armies, [armyId]: { ...army, movementLeft: 0 } } } }
+}
+
+/** Ends the siege of a city; the city keeps the food and walls it lost. */
+export function liftSiege(state: GameState, settlementId: string): CommandResult {
+  const city = state.map.settlements.find(s => s.id === settlementId)
+  if (!city) return { ok: false, state, error: 'No such city' }
+  if (!city.siege) return { ok: false, state, error: 'Not under siege' }
+  if (state.armies[city.siege.armyId]?.factionId !== state.playerFactionId) return { ok: false, state, error: 'Not your siege' }
+  return { ok: true, state: endSieges(state, s => s.id === settlementId) }
+}
+
+/** Removes the siege from every city matching `which`, keeping its progress. */
+export function endSieges(state: GameState, which: (s: Settlement) => boolean): GameState {
+  if (!state.map.settlements.some(s => s.siege && which(s))) return state
+  const settlements = state.map.settlements.map(s => {
+    if (!s.siege || !which(s)) return s
+    const { siege: _ended, ...rest } = s
+    return rest
+  })
+  return { ...state, map: { ...state.map, settlements } }
 }

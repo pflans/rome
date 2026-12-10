@@ -19,7 +19,7 @@ const game = createGame(
 const RUNS = 200
 const army = (spec: string) => parseArmy(spec, defs)
 const series = (attacker: Unit[], defender: Unit[], o: Partial<BattleInput> = {}) => runBattleSeries(
-  { attacker, defender, unitDefs: defs, stance: 'attack', terrain: 'plains', wallBonus: 0, ...o }, RUNS, 1)
+  { attacker, defender, unitDefs: defs, terrain: 'plains', wallBonus: 0, ...o }, RUNS, 1)
 const winRate = (s: ReturnType<typeof series>) => s.attackerWins / s.runs
 const LEGIO_I = 'velites,hastati:2'
 const city = (id: string) => game.map.settlements.find(s => s.id === id)!
@@ -42,17 +42,6 @@ test('missiles wear down heavy infantry, and testudo resists them', () => {
   const legionaries = series(army('legionaries:2'), army('gallic_skirmishers:4')).lossPct.attacker.legionaries!
   expect(hastati).toBeGreaterThanOrEqual(15)
   expect(legionaries).toBeLessThan(hastati)
-})
-
-test('stance matters: attack costs both sides more than hold', () => {
-  const total = (s: ReturnType<typeof series>) => {
-    const avg = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
-    return avg(s.lossPct.attacker) + avg(s.lossPct.defender)
-  }
-  const garrison = city('ariminum').garrison
-  const attack = series(army(LEGIO_I), garrison, { wallBonus: walls('ariminum') })
-  const hold = series(army(LEGIO_I), garrison, { wallBonus: walls('ariminum'), stance: 'hold' })
-  expect(total(attack)).toBeGreaterThan(total(hold))
 })
 
 test('choosing a target is a real decision', () => {

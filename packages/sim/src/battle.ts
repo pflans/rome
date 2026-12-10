@@ -1,4 +1,4 @@
-import type { Stance, Terrain, Tier, Train, Unit, UnitClass, UnitDef } from './types'
+import type { Terrain, Tier, Train, Unit, UnitClass, UnitDef } from './types'
 import { nextRandom } from './rng'
 
 export type Slot = 'left' | 'centre' | 'right' | 'missile' | 'reserve'
@@ -10,8 +10,9 @@ export const KILL_SCALE = 1.25
 /** Roll factor is 1 − ROLL_SPREAD/2 + ROLL_SPREAD × roll (centred on 1). */
 export const ROLL_SPREAD = 0.6
 export const FLANK_DAMAGE = 1.3
-export const STANCE_DAMAGE: Record<Stance, number> = { attack: 1.15, hold: 0.8 }
-/** Extra damage for the attacking side in round 1 with stance attack. */
+/** Every blow in a battle hits this much harder: armies that seek battle fight hard. */
+export const ATTACK_DAMAGE = 1.15
+/** Extra damage for the attacking side in round 1. */
 export const ATTACK_FIRST_ROUND = 1.25
 export const MORALE_PER_LOSS = 1.5
 export const FLANK_MORALE = 10
@@ -93,7 +94,6 @@ export interface Exchange {
   defender: { def: UnitDef; men: number; flanked: boolean }
   phase: Phase
   round: number
-  stance: Stance
   attackerSide: 'attacker' | 'defender'
   /** This blow lands from the side. */
   flank: boolean
@@ -110,8 +110,8 @@ export function exchangeKills(x: Exchange, roll: number): { kills: number; trigg
   const atk = abilityMultiplier(a, 'attack', { ...base, enemyClass: d.class, flanked: x.attacker.flanked })
   const taken = abilityMultiplier(d, 'damageTaken', { ...base, enemyClass: a.class, flanked: x.defender.flanked })
   const power = x.phase === 'missile' ? a.missile : a.strength + (x.round === 1 ? a.charge : 0)
-  const raw = KILL_SCALE * (x.attacker.men / 100) * power * matchup(x.phase, a.class, d.class) * STANCE_DAMAGE[x.stance]
-    * (x.round === 1 && x.attackerSide === 'attacker' && x.stance === 'attack' ? ATTACK_FIRST_ROUND : 1)
+  const raw = KILL_SCALE * (x.attacker.men / 100) * power * matchup(x.phase, a.class, d.class) * ATTACK_DAMAGE
+    * (x.round === 1 && x.attackerSide === 'attacker' ? ATTACK_FIRST_ROUND : 1)
     * (x.flank ? FLANK_DAMAGE : 1) * atk.value
     * 10 / (10 + d.defense + x.wallBonus) * taken.value * (1 - ROLL_SPREAD / 2 + ROLL_SPREAD * roll)
   const triggered = [...atk.triggered, ...taken.triggered.filter(t => !atk.triggered.includes(t))]
@@ -136,13 +136,14 @@ export interface BattleInput {
   attacker: Unit[]
   defender: Unit[]
   unitDefs: Record<string, UnitDef>
-  stance: Stance
   terrain: Terrain
   /** Wall defense added to every defender unit. */
   wallBonus: number
   seed: number
   /** Each side's baggage train. A placeholder: auto-resolve ignores it; a later battle system can use it. */
   trains?: { attacker?: Train; defender?: Train }
+  /** Multiplies every defender unit's starting morale (a starving garrison fights at less). Default 1. */
+  defenderMorale?: number
 }
 export interface UnitOutcome {
   /** The unit as it entered the battle. */
@@ -191,7 +192,7 @@ const TARGETS: Record<Exclude<Slot, 'reserve'>, Slot[]> = {
 const other = (s: SideName): SideName => (s === 'attacker' ? 'defender' : 'attacker')
 
 export function resolveBattle(input: BattleInput): BattleResult {
-  const { unitDefs, stance, terrain } = input
+  const { unitDefs, terrain } = input
   let seed = input.seed
   const roll = () => {
     const r = nextRandom(seed)
@@ -214,7 +215,7 @@ export function resolveBattle(input: BattleInput): BattleResult {
     for (const slot of SLOTS) {
       for (const unit of placed[slot]) {
         const def = unitDefs[unit.defId]!
-        const morale = def.morale * (1 - MORALE_SPREAD / 2 + MORALE_SPREAD * roll())
+        const morale = def.morale * (1 - MORALE_SPREAD / 2 + MORALE_SPREAD * roll()) * (side === 'defender' ? input.defenderMorale ?? 1 : 1)
         const f: Fighter = { unit, def, side, slot, men: unit.men, morale, state: 'fighting', lost: 0, flanked: false }
         lines[side][slot].push(f)
       }
@@ -289,7 +290,7 @@ export function resolveBattle(input: BattleInput): BattleResult {
         const r = exchangeKills({
           attacker: { def: f.def, men: Math.max(0, f.men), flanked: f.flanked },
           defender: { def: target.def, men: Math.max(0, target.men), flanked: target.flanked },
-          phase, round, stance, attackerSide: f.side, flank: p.flank, terrain,
+          phase, round, attackerSide: f.side, flank: p.flank, terrain,
           wallBonus: target.side === 'defender' ? input.wallBonus : 0,
         }, roll())
         trigger(f, abilityMultiplier(f.def, 'attack', { ...ctx, enemyClass: target.def.class, flanked: f.flanked }).triggered, round)

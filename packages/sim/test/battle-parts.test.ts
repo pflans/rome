@@ -65,15 +65,15 @@ test('abilityMultiplier', () => {
 const ex = (o: Partial<Exchange> = {}): Exchange => ({
   attacker: { def: defs.heavy!, men: 300, flanked: false },
   defender: { def: defs.heavy!, men: 300, flanked: false },
-  phase: 'melee', round: 2, stance: 'hold', attackerSide: 'attacker', flank: false, terrain: 'plains', wallBonus: 0, ...o,
+  phase: 'melee', round: 2, attackerSide: 'attacker', flank: false, terrain: 'plains', wallBonus: 0, ...o,
 })
 
 test('exchangeKills follows the formula', () => {
-  expect(exchangeKills(ex(), 0.5).kills).toBe(12)
-  expect(exchangeKills(ex({ stance: 'attack' }), 0.5).kills).toBe(17)
-  expect(exchangeKills(ex({ stance: 'attack', round: 1 }), 0.5).kills).toBe(22)
-  expect(exchangeKills(ex({ wallBonus: 5 }), 0.5).kills).toBe(9)
-  expect(exchangeKills(ex({ flank: true }), 0.5).kills).toBe(16)
+  expect(exchangeKills(ex(), 0.5).kills).toBe(17)
+  expect(exchangeKills(ex({ round: 1 }), 0.5).kills).toBe(22)
+  expect(exchangeKills(ex({ round: 1, attackerSide: 'defender' }), 0.5).kills).toBe(17)
+  expect(exchangeKills(ex({ wallBonus: 5 }), 0.5).kills).toBe(13)
+  expect(exchangeKills(ex({ flank: true }), 0.5).kills).toBe(22)
   expect(exchangeKills(ex({ defender: { def: defs.heavy!, men: 10, flanked: false } }), 0.5).kills).toBe(10)
 })
 
@@ -103,8 +103,8 @@ test('light infantry fills the centre up to two units, the rest is reserve', () 
 })
 
 test('exchangeKills roll spread is centred on 1', () => {
-  expect(exchangeKills(ex(), 0).kills).toBeLessThan(12)
-  expect(exchangeKills(ex(), 0.999).kills).toBeGreaterThan(12)
+  expect(exchangeKills(ex(), 0).kills).toBeLessThan(17)
+  expect(exchangeKills(ex(), 0.999).kills).toBeGreaterThan(17)
 })
 
 test('only modifiers that help the unit count as the ability triggering', () => {

@@ -1,10 +1,9 @@
-import type { Stance } from 'sim'
 import type { AssaultInfo } from './assaultInfo'
 import { button, panelBase } from './Hud'
 
 interface Props {
   info: AssaultInfo
-  onStance(stance: Stance): void
+  onAttack(): void
   onWithdraw(): void
 }
 
@@ -14,10 +13,9 @@ export const modal: React.CSSProperties = {
 
 const men = (n: number) => n.toLocaleString('en-US')
 
-export function StanceDialog({ info, onStance, onWithdraw }: Props) {
+export function StanceDialog({ info, onAttack, onWithdraw }: Props) {
   const choices = [
-    { label: 'Attack', hint: 'Charge hard: more losses on both sides', act: () => onStance('attack') },
-    { label: 'Hold', hint: 'Fight carefully: fewer losses, harder to break them', act: () => onStance('hold') },
+    { label: 'Attack', hint: 'Charge hard: more losses on both sides', act: onAttack },
     { label: 'Withdraw', hint: 'Fall back with the movement left', act: onWithdraw },
   ]
   return (

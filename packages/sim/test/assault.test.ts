@@ -36,7 +36,7 @@ function game(o: { army?: Unit[]; garrison?: Unit[]; col?: number; terrain?: str
     map: { ...g.map, settlements: g.map.settlements.map(s => (s.id === 'gal' ? { ...s, garrison: o.garrison ?? [] } : s)) },
   }
 }
-const assault = (s: GameState, stance: 'attack' | 'hold' = 'attack') => applyCommand(s, { type: 'assault', armyId: 'legio', settlementId: 'gal', stance })
+const assault = (s: GameState) => applyCommand(s, { type: 'assault', armyId: 'legio', settlementId: 'gal' })
 const withdraw = (s: GameState) => applyCommand(s, { type: 'withdraw', armyId: 'legio', settlementId: 'gal' })
 const ok = (r: CommandResult) => { if (!r.ok) throw new Error(r.error); return r }
 const gal = (s: GameState) => s.map.settlements.find(x => x.id === 'gal')!
@@ -77,7 +77,7 @@ test('an army wiped out is removed', () => {
 test('assault rejects bad orders', () => {
   const s = game()
   const err = (state: GameState, cmd: Partial<Extract<Command, { type: 'assault' }>>) => {
-    const r = applyCommand(state, { type: 'assault', armyId: 'legio', settlementId: 'gal', stance: 'attack', ...cmd })
+    const r = applyCommand(state, { type: 'assault', armyId: 'legio', settlementId: 'gal', ...cmd })
     expect(r.state).toBe(state)
     return r.ok ? null : r.error
   }

@@ -25,7 +25,7 @@ const defs: Record<string, UnitDef> = {
 let n = 0
 const units = (...ids: string[]): Unit[] => ids.map(d => ({ id: `x${++n}`, defId: d, men: defs[d]!.men }))
 const input = (attacker: Unit[], defender: Unit[], o: Partial<BattleInput> = {}): BattleInput =>
-  ({ attacker, defender, unitDefs: defs, stance: 'attack', terrain: 'plains', wallBonus: 0, seed: 1, ...o })
+  ({ attacker, defender, unitDefs: defs, terrain: 'plains', wallBonus: 0, seed: 1, ...o })
 
 test('same input and seed give the same result', () => {
   const i = input(units('heavy', 'cav'), units('heavy', 'light'))
@@ -96,8 +96,8 @@ test('ability triggers are counted once per exchange and evented once per unit',
 
 test('walls reduce attacker kills', () => {
   const a = units('wall'), d = units('wall')
-  const open = resolveBattle(input(a, d, { stance: 'hold' }))
-  const walled = resolveBattle(input(a, d, { stance: 'hold', wallBonus: 5 }))
+  const open = resolveBattle(input(a, d))
+  const walled = resolveBattle(input(a, d, { wallBonus: 5 }))
   expect(walled.defender[0]!.menAfter).toBeGreaterThan(open.defender[0]!.menAfter)
 })
 
@@ -114,4 +114,12 @@ test('trains do not change the battle', () => {
   const a = units('heavy', 'cav'), d = units('heavy', 'light')
   expect(resolveBattle(input(a, d, { trains: { attacker: { food: 20, followers: ['x'] }, defender: { food: 3, followers: [] } } })))
     .toEqual(resolveBattle(input(a, d)))
+})
+
+test('defenderMorale lowers defender morale', () => {
+  const a = units('heavy'), d = units('heavy')
+  const normal = resolveBattle(input(a, d))
+  const shaken = resolveBattle(input(a, d, { defenderMorale: 0.01 }))
+  expect(shaken.rounds).toBeLessThan(normal.rounds)
+  expect(shaken.winner).toBe('attacker')
 })

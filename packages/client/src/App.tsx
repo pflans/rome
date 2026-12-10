@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { hexKey, serialize, type BattleReport, type Command, type Hex, type Stance } from 'sim'
+import { hexKey, serialize, type BattleReport, type Command, type Hex } from 'sim'
 import { createInitialGame } from './content'
 import { createStore, useGameState } from './store'
 import { MapView } from './render/MapView'
@@ -77,9 +77,9 @@ export function App() {
     }
   }
 
-  const fight = (stance: Stance) => {
+  const fight = () => {
     if (!selectedId || !assaultTarget) return
-    const result = store.dispatch({ type: 'assault', armyId: selectedId, settlementId: assaultTarget, stance })
+    const result = store.dispatch({ type: 'assault', armyId: selectedId, settlementId: assaultTarget })
     setAssaultTarget(null)
     if (!result.ok) return setMessage(result.error)
     setMessage(null)
@@ -161,7 +161,7 @@ export function App() {
           />}
       </div>
       <Hud state={state} message={message} onEndTurn={endTurn} onSave={save} onLoad={load} />
-      {assault && <StanceDialog info={assault} onStance={fight} onWithdraw={withdraw} />}
+      {assault && <StanceDialog info={assault} onAttack={fight} onWithdraw={withdraw} />}
       {report && <BattleReportScreen report={report} onClose={() => setReport(null)} />}
     </>
   )
