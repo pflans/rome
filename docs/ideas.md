@@ -65,3 +65,17 @@ The core idea: in the 15th century commanders avoided pitched battles. One after
 - Which region and war? The Hundred Years' War in France, the Wars of the Roses, Italian condottieri wars, the Burgundian wars, or a fictional realm with these rules.
 - Does this replace Rome, or become a second scenario on the same engine?
 - Would card or tactical battles (above) suit this setting better, because each battle is rare and decisive?
+
+## Baggage train carries a war chest
+
+*Added 2026-12-10.* For after Milestone 3a.
+
+- When an army sets off, the player puts an amount of gold into its baggage train.
+- The army spends that gold on the road: buying supplies, hiring support people (camp followers) and hiring mercenaries, without going back to a city it owns.
+- When the army loses a battle, a share of the gold is taken by the enemy.
+
+Questions:
+- Does the war chest replace refilling from the treasury, or sit beside it (refill at home from the treasury, buy on the road from the chest)?
+- Where can an army buy supplies or hire away from home: from any town it passes, from sutlers, from neutral towns only?
+- What share is taken on a loss, and does a failed assault count as a loss (today a failed assault keeps the train)?
+- How do mercenaries work: units hired for a time, with no recruitment from population?
