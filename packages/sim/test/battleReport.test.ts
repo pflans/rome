@@ -87,3 +87,12 @@ test('abilities ordered by count', () => {
     { name: 'Warcry', unitName: 'Gallic warband', count: 2 },
   ])
 })
+
+test('extra lines sit before the ending and the report stays at six lines', () => {
+  const events: BattleEvent[] = Array.from({ length: 9 }, (_, i) => ({ round: i + 1, side: 'attacker' as const, unitId: 'a1', kind: 'rout' as const }))
+  const r = battleReport(input, result({ events }), names, ['Surgeons saved 75 men.', 'The baggage train was taken.'])
+  expect(r.lines).toHaveLength(6)
+  expect(r.lines[3]).toBe('Surgeons saved 75 men.')
+  expect(r.lines[4]).toBe('The baggage train was taken.')
+  expect(last(r)).toBe('Legio I took Ariminum.')
+})

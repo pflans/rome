@@ -109,3 +109,9 @@ test('starting morale varies with the seed', () => {
   }))
   expect(rounds.size).toBeGreaterThan(1)
 })
+
+test('trains do not change the battle', () => {
+  const a = units('heavy', 'cav'), d = units('heavy', 'light')
+  expect(resolveBattle(input(a, d, { trains: { attacker: { food: 20, followers: ['x'] }, defender: { food: 3, followers: [] } } })))
+    .toEqual(resolveBattle(input(a, d)))
+})

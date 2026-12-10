@@ -4,10 +4,13 @@ import { tierOf } from './city'
 import { updateAllFog, updateFog } from './fog'
 import { hexDistance, hexKey, neighbors, type Hex } from './hex'
 import { isForeignSettlement, moveCost } from './movement'
+import { followerTotal } from './supply'
 import type { Army, CommandResult, GameState, Stance } from './types'
 
 /** Population a captured city keeps. */
 export const CAPTURE_POPULATION = 0.85
+/** Surgeons can never save more than this share of the men lost. */
+export const MAX_BATTLE_SURVIVAL = 0.9
 
 /** Why this army can't assault this city now, or null if it can. */
 export function assaultCheck(state: GameState, armyId: string, settlementId: string): string | null {
@@ -32,10 +35,20 @@ export function assault(state: GameState, armyId: string, settlementId: string, 
     attacker: army.units, defender: city.garrison, unitDefs: state.unitDefs, stance,
     terrain: state.map.cells[hexKey(city.hex)]!.terrain,
     wallBonus: WALL_DEFENSE[tierOf(city.population)], seed: state.rngSeed,
+    trains: { attacker: army.train },
   }
   const result = resolveBattle(input)
   const won = result.winner === 'attacker'
-  const survivors = result.attacker.filter(o => o.menAfter > 0).map(o => ({ ...o.unit, men: o.menAfter }))
+  const survival = Math.min(MAX_BATTLE_SURVIVAL, followerTotal(state, army, 'battleSurvival'))
+  let saved = 0
+  const survivors = result.attacker.filter(o => o.menAfter > 0).map(o => {
+    const men = Math.min(o.unit.men, o.menAfter + Math.floor((o.unit.men - o.menAfter) * survival))
+    saved += men - o.menAfter
+    return { ...o.unit, men }
+  })
+  const extraLines: string[] = []
+  if (saved > 0) extraLines.push(`Surgeons saved ${saved} men.`)
+  if (survivors.length === 0) extraLines.push('The baggage train was taken.')
   const { [armyId]: _old, ...armies } = state.armies
   if (survivors.length > 0) armies[armyId] = { ...army, units: survivors, movementLeft: 0, hex: won ? city.hex : army.hex }
   const settlements = state.map.settlements.map(s => {
@@ -44,7 +57,7 @@ export function assault(state: GameState, armyId: string, settlementId: string, 
     return { ...s, garrison: result.defender.filter(o => o.menAfter > 0).map(o => ({ ...o.unit, men: o.menAfter })) }
   })
   const next = updateAllFog({ ...state, rngSeed: result.seed, armies, map: { ...state.map, settlements } })
-  const battle = battleReport(input, result, { attacker: army.name, defender: `Garrison of ${city.name}`, place: city.name })
+  const battle = battleReport(input, result, { attacker: army.name, defender: `Garrison of ${city.name}`, place: city.name }, extraLines)
   return { ok: true, state: next, battle }
 }
 

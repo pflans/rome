@@ -157,3 +157,31 @@ test('withdraw rejects bad orders', () => {
   const tired = withdraw(game({ movement: 0 }))
   expect(tired.ok ? null : tired.error).toBe('No movement left')
 })
+
+test('surgeons save men after an assault', () => {
+  const s = game({ army: units('heavy', 'heavy'), garrison: units('heavy', 'heavy', 'levy') })
+  const plain = ok(assault(s))
+  const withSurgeons: GameState = {
+    ...s,
+    supply: { ...s.supply, followers: { surgeons: { id: 'surgeons', name: 'Surgeons', gold: 1, upkeep: 1, effect: { battleSurvival: 0.25 } } } },
+    armies: { legio: { ...s.armies.legio!, train: { food: 20, followers: ['surgeons', 'surgeons'] } } },
+  }
+  const r = ok(assault(withSurgeons))
+  const before = s.armies.legio!.units
+  const plainUnits = plain.state.armies.legio?.units ?? []
+  let saved = 0
+  for (const u of plainUnits) {
+    const full = before.find(b => b.id === u.id)!.men
+    const expected = Math.min(full, u.men + Math.floor((full - u.men) * 0.375))
+    saved += expected - u.men
+    expect(r.state.armies.legio!.units.find(x => x.id === u.id)!.men).toBe(expected)
+  }
+  expect(saved).toBeGreaterThan(0)
+  expect(r.battle!.lines).toContain(`Surgeons saved ${saved} men.`)
+})
+
+test('a wiped-out army loses its train', () => {
+  const r = ok(assault(game({ army: units('tiny'), garrison: units('heavy') })))
+  expect(r.state.armies.legio).toBeUndefined()
+  expect(r.battle!.lines).toContain('The baggage train was taken.')
+})

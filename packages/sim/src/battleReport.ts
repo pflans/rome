@@ -16,6 +16,8 @@ const SLOT_WORD: Record<Slot, string> = { left: 'left', centre: 'centre', right:
 
 export function battleReport(
   input: BattleInput, result: BattleResult, names: { attacker: string; defender: string; place: string },
+  /** Lines placed just before the ending, e.g. about surgeons or the baggage train. */
+  extraLines: string[] = [],
 ): BattleReport {
   const defs = input.unitDefs
   const units = new Map([...input.attacker, ...input.defender].map(u => [u.id, u]))
@@ -55,7 +57,7 @@ export function battleReport(
     title: `${result.winner === 'attacker' ? 'Victory' : 'Defeat'} at ${place}`,
     winner: result.winner,
     rounds: result.rounds,
-    lines: [...eventLines.slice(0, MAX_EVENT_LINES), ending],
+    lines: [...eventLines.slice(0, Math.max(0, MAX_EVENT_LINES - extraLines.length)), ...extraLines, ending],
     sides: [side(names.attacker, result.attacker), side(names.defender, result.defender)],
     abilities,
   }

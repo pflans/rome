@@ -1,4 +1,4 @@
-import type { Stance, Terrain, Tier, Unit, UnitClass, UnitDef } from './types'
+import type { Stance, Terrain, Tier, Train, Unit, UnitClass, UnitDef } from './types'
 import { nextRandom } from './rng'
 
 export type Slot = 'left' | 'centre' | 'right' | 'missile' | 'reserve'
@@ -141,6 +141,8 @@ export interface BattleInput {
   /** Wall defense added to every defender unit. */
   wallBonus: number
   seed: number
+  /** Each side's baggage train. A placeholder: auto-resolve ignores it; a later battle system can use it. */
+  trains?: { attacker?: Train; defender?: Train }
 }
 export interface UnitOutcome {
   /** The unit as it entered the battle. */
