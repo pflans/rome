@@ -113,7 +113,9 @@ This document designs 3a and 3b. Each gets its own implementation plan.
 ## 7. Design — 3b Sieges
 
 ### 7.1 Starting and ending **[call unless marked]**
-- **Besiege** order: an army next to a foreign city with movement left starts a siege. The army can't move while it besieges; moving lifts the siege.
+- **Attack or siege [Pat, 2026-12-10]:** ordering an army onto an enemy city opens the dialog with three choices: **Attack** (assault now, one battle), **Siege** (settle in and starve the city out), and **Withdraw** (fall back with the movement left). The battle stance *Hold* is dropped from the dialog **[Pat]**; Siege is the careful option.
+- Choosing Siege needs an army next to the city with movement left. It starts a siege, and the army's movement for the turn ends. The army can't move while it besieges; moving lifts the siege.
+- Ordering the besieging army onto the city again opens the dialog with the siege's progress and the choices **Attack** (assault the weakened city) or **Lift siege**.
 - The siege lives on the city: the besieging army and turns elapsed. The city also carries its siege food stock and wall damage. All of it survives save and load.
 - A siege ends when the city falls (assault or surrender), the army moves away or is destroyed, or the player lifts it.
 - **Progress stays on the city [Pat].** When a siege ends without the city falling, wall damage and the reduced food stock remain. Walls repair a little each season and food refills slowly while the city is not besieged. A new siege, by the same army or another, starts from what is left. So an army can step away to refill its train and come back, or a second army can take over.
@@ -138,10 +140,10 @@ This document designs 3a and 3b. Each gets its own implementation plan.
 - Assault is still allowed without a siege (a quick, costly attack).
 
 ## 8. Client **[call]**
-- **Army panel:** train food and how many turns it lasts, follower groups, and buttons for Forage, Ravage, Besiege and Lift siege, greyed out with the reason when not allowed.
+- **Army panel:** train food and how many turns it lasts, follower groups, and buttons for Forage and Ravage, greyed out with the reason when not allowed. A besieging army says which city it besieges. Sieges start and end from the attack dialog (7.1), not from the army panel.
 - **City panel:** hire camp followers (own cities); for a besieged city, the siege's turns, food left and wall damage.
-- **Map:** depleted hexes tinted; a siege marker on besieged cities.
-- **Stance dialog:** shows remaining walls and whether the garrison is starving.
+- **Map:** depleted hexes show scars (smoke for ravaged land, a bare fruit tree for foraged land) **[Pat, replaces the tint]**. A besieged city shows that it is under siege **[Pat]**: a dashed dark-red ring of siege lines around its icon with small tents on it **[call for the look]**, and the ring fades in as the city's food runs low **[call]**.
+- **Attack dialog:** Attack, Siege and Withdraw; for a city already under siege, the siege's turns, food left, wall damage and whether the garrison is starving, with Attack and Lift siege.
 - **Battle report:** the baggage train line when a train is lost.
 - **HUD:** a warning when an army's train will run out within two turns.
 
