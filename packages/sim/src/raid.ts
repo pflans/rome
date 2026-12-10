@@ -1,6 +1,7 @@
 import { updateFog } from './fog'
 import { hexDistance, hexesInRange, hexKey, neighbors, type Hex } from './hex'
 import { armyMovement, trainCapacity } from './supply'
+import { SIEGE_RING_RADIUS, SIEGE_RING_SHARE } from './siege'
 import type { Army, CommandResult, GameState } from './types'
 
 export const FORAGE_POP_LOSS = 0.02
@@ -93,6 +94,16 @@ export function ravage(state: GameState, armyId: string): CommandResult {
 }
 
 function done(state: GameState, army: Army, o: { food: GameState['food']; scars: GameState['scars']; settlements: GameState['map']['settlements'] }): CommandResult {
+  // Food stripped from a besieged city's ring comes off its siege stock too.
+  o.settlements = o.settlements.map(s => {
+    if (!s.siege || s.siegeFood === undefined) return s
+    let lost = 0
+    for (const h of hexesInRange(s.hex, SIEGE_RING_RADIUS)) {
+      const k = hexKey(h)
+      lost += Math.floor(SIEGE_RING_SHARE * Math.max(0, (state.food[k] ?? 0) - (o.food[k] ?? 0)))
+    }
+    return lost > 0 ? { ...s, siegeFood: Math.max(0, s.siegeFood - lost) } : s
+  })
   const next: GameState = { ...state, food: o.food, scars: o.scars, armies: { ...state.armies, [army.id]: army }, map: { ...state.map, settlements: o.settlements } }
   return { ok: true, state: updateFog(next, army.factionId) }
 }

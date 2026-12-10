@@ -59,3 +59,9 @@ test('choosing a target is a real decision', () => {
   const big = 'velites,hastati:2,legionaries:2,equites'
   expect(winRate(series(army(big), city('capua').garrison, { wallBonus: walls('capua') }))).toBeGreaterThanOrEqual(0.5)
 })
+
+test('a besieged town starves within six seasons', async () => {
+  const { siegeFoodStock, cityFoodEaten } = await import('../src/siege')
+  const ariminum = city('ariminum')
+  expect(siegeFoodStock(game, ariminum) / cityFoodEaten(game, ariminum)).toBeLessThanOrEqual(6)
+})

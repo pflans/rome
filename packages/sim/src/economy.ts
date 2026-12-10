@@ -15,6 +15,7 @@ export function settlementTax(state: GameState, s: Settlement): number {
 }
 
 function grow(state: GameState, s: Settlement): number {
+  if (s.siege) return s.population
   const grown = growPopulation(s.population, state.season)
   if (!ravaged(state, s) && !foraged(state, s)) return grown
   return s.population + Math.floor((grown - s.population) * MARKED_GROWTH_MULTIPLIER)

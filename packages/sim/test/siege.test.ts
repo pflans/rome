@@ -134,3 +134,66 @@ test('an assault uses damaged walls', () => {
   }
   expect(lost(withGal(stubborn, { wallDamage: 2 }))).toBeGreaterThan(lost(stubborn))
 })
+
+// --- Task 3: the season's siege step ---
+const endTurn = (s: GameState) => ok(run(s, { type: 'endTurn' }))
+const men = (s: GameState) => galOf(s).garrison.reduce((t, u) => t + u.men, 0)
+const besieged = (o: Partial<Settlement> = {}) => withGal(ok(run(siegeGame(), besiege)), o)
+
+test('the food clock drains and then the garrison starves', () => {
+  const t1 = endTurn(besieged({ siegeFood: 15 }))
+  expect(galOf(t1).siegeFood).toBe(5)
+  expect(galOf(t1).siege!.turns).toBe(1)
+  const t2 = endTurn(t1)
+  expect(galOf(t2).siegeFood).toBe(0)
+  expect(men(t2)).toBe(650)
+  const t3 = endTurn(t2)
+  expect(men(t3)).toBe(180 + 270 + 135)
+})
+
+test('walls wear down, faster with sappers', () => {
+  expect(galOf(endTurn(besieged())).wallDamage).toBe(0.25)
+  const s = besieged()
+  const withSappers: GameState = {
+    ...s,
+    supply: { ...s.supply, followers: { sappers: { id: 'sappers', name: 'Sappers', gold: 1, upkeep: 0, effect: { siegeWork: 1 } } } },
+    armies: { legio: { ...s.armies.legio!, train: { ...s.armies.legio!.train, followers: ['sappers'] } } },
+  }
+  expect(galOf(endTurn(withSappers)).wallDamage).toBe(0.75)
+  expect(galOf(endTurn(withGal(withSappers, { wallDamage: 1.9 }))).wallDamage).toBe(2)
+})
+
+test('a starving city with a weak garrison surrenders', () => {
+  const n = endTurn(besieged({ siegeFood: 0, garrison: [{ id: 'g', defId: 'gb', men: 260 }] }))
+  expect(galOf(n)).toMatchObject({ factionId: 'romans', population: 2550, garrison: [] })
+  expect(galOf(n).siege).toBeUndefined()
+  expect(n.armies.legio!.hex).toEqual(galOf(n).hex)
+})
+
+test('a starving city with a strong garrison holds', () => {
+  const n = endTurn(besieged({ siegeFood: 0, garrison: [{ id: 'a', defId: 'ga', men: 200 }, { id: 'b', defId: 'gb', men: 300 }, { id: 'c', defId: 'gc', men: 20 }] }))
+  expect(galOf(n).factionId).toBe('gauls')
+  expect(men(n)).toBe(180 + 270 + 18)
+})
+
+test('a siege ends when its army leaves or is gone, and progress stays', () => {
+  const ghost = endTurn(withGal(siegeGame(), { siege: { armyId: 'ghost', turns: 3 }, siegeFood: 10, wallDamage: 1 }))
+  expect(galOf(ghost).siege).toBeUndefined()
+  expect(galOf(ghost).siegeFood).toBeGreaterThanOrEqual(10)
+  expect(galOf(ghost).wallDamage).toBeGreaterThan(0)
+  const s = besieged({ siegeFood: 10 })
+  const away = { ...s, armies: { legio: { ...s.armies.legio!, hex: at(1, 2) } } }
+  expect(galOf(endTurn(away)).siege).toBeUndefined()
+})
+
+test('a besieged city neither regrows its garrison nor its people', () => {
+  const n = endTurn(besieged({ garrison: [{ id: 'g', defId: 'gb', men: 100 }] }))
+  expect(men(n)).toBe(100)
+  expect(galOf(n).population).toBe(3000)
+})
+
+test('walls repair and food refills when no siege', () => {
+  const n = endTurn(withGal(siegeGame(), { wallDamage: 1, siegeFood: 0 }))
+  expect(galOf(n).wallDamage).toBe(0.75)
+  expect(galOf(n).siegeFood).toBe(12)
+})

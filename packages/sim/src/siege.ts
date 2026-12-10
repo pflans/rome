@@ -1,7 +1,9 @@
 import { WALL_DEFENSE } from './battle'
 import { garrisonDefIds, tierOf } from './city'
-import { hexesInRange, hexKey } from './hex'
-import { assaultCheck } from './assault'
+import { hexDistance, hexesInRange, hexKey } from './hex'
+import { updateAllFog } from './fog'
+import { followerTotal, STARVE_RATE } from './supply'
+import { assaultCheck, CAPTURE_POPULATION } from './assault'
 import type { CommandResult, GameState, Settlement } from './types'
 
 export const SIEGE_RING_RADIUS = 1
@@ -81,4 +83,49 @@ export function endSieges(state: GameState, which: (s: Settlement) => boolean): 
     return rest
   })
   return { ...state, map: { ...state.map, settlements } }
+}
+
+/**
+ * End of season, after supply: each siege runs its clocks (food, then starvation; walls), a starving city with a weak
+ * garrison surrenders, and sieges whose army is gone or no longer next to the city end. Cities not under siege refill
+ * their siege food and repair their walls slowly.
+ */
+export function applySeasonSieges(state: GameState): GameState {
+  let armies = state.armies
+  const settlements = state.map.settlements.map(city => {
+    let s = city
+    if (s.siege) {
+      const army = armies[s.siege.armyId]
+      if (!army || hexDistance(army.hex, s.hex) !== 1) {
+        const { siege: _ended, ...rest } = s
+        s = rest
+      }
+    }
+    if (!s.siege) {
+      const next = { ...s }
+      if (s.siegeFood !== undefined) {
+        const stock = siegeFoodStock(state, s)
+        next.siegeFood = Math.min(stock, s.siegeFood + Math.ceil(SIEGE_FOOD_REFILL * stock))
+      }
+      if (s.wallDamage !== undefined) next.wallDamage = Math.max(0, s.wallDamage - WALL_REPAIR)
+      return next
+    }
+    const besieger = armies[s.siege.armyId]!
+    const food = s.siegeFood ?? siegeFoodStock(state, s)
+    const garrison = food <= 0
+      ? s.garrison.map(u => ({ ...u, men: u.men - Math.max(1, Math.floor(u.men * STARVE_RATE)) })).filter(u => u.men > 0)
+      : s.garrison
+    const walls = WALL_DEFENSE[tierOf(s.population)]
+    const wallDamage = Math.min(walls, (s.wallDamage ?? 0) + BASE_WALL_DAMAGE + SIEGE_WORK_DAMAGE * followerTotal(state, besieger, 'siegeWork'))
+    const fed = { ...s, garrison, wallDamage, siege: { ...s.siege, turns: s.siege.turns + 1 } }
+    const next = { ...fed, siegeFood: Math.max(0, food - cityFoodEaten(state, fed)) }
+    const garrisonMen = garrison.reduce((t, u) => t + u.men, 0)
+    if (isStarving(next) && garrisonMen < SURRENDER_SHARE * fullGarrisonMen(state, next)) {
+      armies = { ...armies, [besieger.id]: { ...besieger, hex: s.hex, movementLeft: 0 } }
+      const { siege: _ended, ...rest } = next
+      return { ...rest, factionId: besieger.factionId, population: Math.floor(s.population * CAPTURE_POPULATION), garrison: [] }
+    }
+    return next
+  })
+  return updateAllFog({ ...state, armies, map: { ...state.map, settlements } })
 }

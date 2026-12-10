@@ -5,7 +5,7 @@ import { applySeasonEconomy } from './economy'
 import { disband, recruit } from './recruit'
 import { assault, withdraw } from './assault'
 import { forage, ravage } from './raid'
-import { liftSiege, siege } from './siege'
+import { applySeasonSieges, liftSiege, siege } from './siege'
 import { dismissFollower, hireFollower } from './followers'
 import { garrisonDefIds, tierOf } from './city'
 import { applySeasonSupply, armyMovement, BASE_MOVEMENT, BASE_TRAIN_CAPACITY, DEFAULT_SUPPLY, foodCap } from './supply'
@@ -110,7 +110,7 @@ export function restoreGarrisons(state: GameState): GameState {
   const defs = Object.values(state.unitDefs)
   const settlements = state.map.settlements.map(s => {
     const faction = state.factions.find(f => f.id === s.factionId)
-    if (!faction || faction.id === state.playerFactionId) return s
+    if (!faction || faction.id === state.playerFactionId || s.siege) return s
     const wanted = garrisonDefIds(faction.culture, tierOf(s.population), defs)
     const left = [...s.garrison]
     const garrison: Unit[] = wanted.map(defId => {
@@ -125,7 +125,7 @@ export function restoreGarrisons(state: GameState): GameState {
 }
 
 function endTurn(base: GameState): GameState {
-  const state = restoreGarrisons(applySeasonSupply(applySeasonEconomy(base)))
+  const state = restoreGarrisons(applySeasonSieges(applySeasonSupply(applySeasonEconomy(base))))
   const next = SEASONS[(SEASONS.indexOf(state.season) + 1) % SEASONS.length]!
   const armies: Record<string, Army> = {}
   for (const [id, a] of Object.entries(state.armies)) armies[id] = { ...a, movementLeft: armyMovement(a) }

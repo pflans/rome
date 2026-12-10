@@ -97,3 +97,17 @@ test('raid commands do not mutate input', () => {
   expect(() => run(s, forage)).not.toThrow()
   expect(() => run(s, ravage)).not.toThrow()
 })
+
+test("stripping the ring during a siege shortens the city's food", () => {
+  const s = raidGame(5)
+  const galHex = s.map.settlements.find(c => c.id === 'gal')!.hex
+  const besieged = { ...s, map: { ...s.map, settlements: s.map.settlements.map(c => (c.id === 'gal' ? { ...c, siege: { armyId: 'x', turns: 1 }, siegeFood: 40 } : c)) } }
+  const n = ok(run(besieged, forage))
+  let lost = 0
+  for (const k of Object.keys(s.food)) {
+    const [q, r] = k.split(',').map(Number)
+    if (hexDistance({ q: q!, r: r! }, galHex) <= 1) lost += Math.floor(0.5 * (s.food[k]! - n.food[k]!))
+  }
+  expect(lost).toBeGreaterThan(0)
+  expect(city(n, 'gal').siegeFood).toBe(40 - lost)
+})
