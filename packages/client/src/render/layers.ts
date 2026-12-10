@@ -2,6 +2,7 @@ import { AlphaFilter, Container, Graphics, Text } from 'pixi.js'
 import { hexKey, hexToPixel, neighbors, parseHexKey, tierOf, type GameState, type Hex, type MapData } from 'sim'
 import { settlementIcon } from './icons'
 import { visibleScars } from './scars'
+import { visibleSieges } from './sieges'
 import type { PathPreview } from '../preview'
 
 export interface DrawOptions {
@@ -168,6 +169,15 @@ export function drawMap(container: Container, state: GameState, opts: DrawOption
     label.position.set(x, y + r + (walls ? 5 : 2))
     container.addChild(label)
   }
+  // Besieged cities: a dashed ring of siege lines with four tents, stronger as the city's food runs out.
+  const sieges = new Graphics()
+  for (const { hex, intensity } of visibleSieges(state)) {
+    const { x, y } = px(hex)
+    const city = state.map.settlements.find(s => hexKey(s.hex) === hexKey(hex))!
+    drawSiegeLines(sieges, x, y, settlementIcon(tierOf(city.population)).radius + 8, 0.5 + 0.5 * intensity)
+  }
+  container.addChild(sieges)
+
 
   const fog = state.fog[state.playerFactionId] ?? {}
   const fogFill = new Graphics()
@@ -248,4 +258,22 @@ function drawBareTree(g: Graphics, x: number, y: number, size: number): void {
   g.moveTo(x, y - 2 * s).lineTo(x - 1 * s, y - 8 * s).stroke({ width: 1.1 * s, color: trunk, cap: 'round' })
   g.moveTo(x - 3 * s, y - 3 * s).lineTo(x - 5 * s, y - 2 * s).stroke({ width: 0.9 * s, color: trunk, cap: 'round' })
   g.moveTo(x + 3 * s, y - 4 * s).lineTo(x + 6 * s, y - 3 * s).stroke({ width: 0.9 * s, color: trunk, cap: 'round' })
+}
+
+const SIEGE_COLOR = 0x7a1f14
+
+function drawSiegeLines(g: Graphics, x: number, y: number, radius: number, alpha: number): void {
+  const pts: { x: number; y: number }[] = []
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2
+    pts.push({ x: x + radius * Math.cos(a), y: y + radius * Math.sin(a) })
+  }
+  dashedLine(g, pts, 4, 3)
+  g.stroke({ width: 2, color: SIEGE_COLOR, alpha })
+  for (const deg of [45, 135, 225, 315]) {
+    const a = (deg * Math.PI) / 180
+    const tx = x + radius * Math.cos(a)
+    const ty = y + radius * Math.sin(a)
+    g.poly([tx - 4, ty + 3, tx + 4, ty + 3, tx, ty - 4]).fill({ color: 0xe8dcc0, alpha }).stroke({ width: 1, color: SIEGE_COLOR, alpha })
+  }
 }

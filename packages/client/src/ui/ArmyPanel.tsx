@@ -32,6 +32,7 @@ export function ArmyPanel({ info, onDisband, onForage, onRavage, onDismiss }: Pr
       <div style={{ fontSize: 13, marginBottom: 6 }}>
         Food {info.food} of {info.capacity}{info.seasonsLeft === null ? '' : ` · ${seasons(info.seasonsLeft)}`}
         {info.bought > 0 && <div style={{ opacity: 0.8 }}>Bought {info.bought} food last season</div>}
+        {info.besieging && <div style={{ color: '#7a1f14' }}>Besieging {info.besieging}</div>}
       </div>
       <div style={{ fontSize: 13 }}>
         {info.units.length === 0 ? 'No units yet' : info.units.map(u => <div key={u.id}>{u.name}: {u.men} men</div>)}

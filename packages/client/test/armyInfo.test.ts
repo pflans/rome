@@ -59,3 +59,14 @@ test('food bought last season', () => {
   expect(armyInfo(s, 'a')!.bought).toBe(8)
   expect(armyInfo(withTrain(20), 'a')!.bought).toBe(0)
 })
+
+test('besieging names the city', () => {
+  const s = createGame(parseMap('....\n', [{ id: 'g', name: 'Gal', col: 1, row: 0, factionId: 'gauls', population: 3000 }], []), {
+    playerFactionId: 'romans',
+    factions: [{ id: 'romans', name: 'Rome', culture: 'roman', isPlayer: true }, { id: 'gauls', name: 'Gauls', culture: 'gallic', isPlayer: false }],
+    armies: [{ id: 'a', name: 'Legio I', factionId: 'romans', col: 0, row: 0 }],
+  }, defs)
+  expect(armyInfo(s, 'a')!.besieging).toBeNull()
+  const going = { ...s, map: { ...s.map, settlements: s.map.settlements.map(c => ({ ...c, siege: { armyId: 'a', turns: 0 } })) } }
+  expect(armyInfo(going, 'a')!.besieging).toBe('Gal')
+})

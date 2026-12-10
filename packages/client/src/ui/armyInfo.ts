@@ -16,6 +16,8 @@ export interface ArmyInfo {
   /** Why Forage / Ravage is not allowed now, or null. */
   forage: string | null
   ravage: string | null
+  /** Name of the city this army besieges, or null. */
+  besieging: string | null
 }
 
 export function armyInfo(state: GameState, armyId: string): ArmyInfo | null {
@@ -36,5 +38,6 @@ export function armyInfo(state: GameState, armyId: string): ArmyInfo | null {
     followers: army.train.followers.map((id, index) => ({ index, name: state.supply.followers[id]?.name ?? id })),
     forage: forageCheck(state, armyId),
     ravage: ravageCheck(state, armyId),
+    besieging: state.map.settlements.find(s => s.siege?.armyId === armyId)?.name ?? null,
   }
 }

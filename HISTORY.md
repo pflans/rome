@@ -1,5 +1,12 @@
 # History
 
+## 2026-12-10: Milestone 3b, sieges
+
+- Pat's changes to the 3b design: attacking a city offers Attack, Siege or Withdraw; Hold is removed everywhere (battles always use the former Attack bonuses); a besieged city is shown on the map. Plan: `docs/superpowers/plans/2026-12-10-milestone-3b-sieges.md` (5 tasks, inline).
+- Sim: siege state on the city (`siege`, `siegeFood`, `wallDamage`, all optional, so saves stay version 4). A city's siege food is half the food on and around it plus 1 per 500 people; it eats 1 per 1,000 people plus 1 per 100 garrison men a season. Once the food is gone the garrison loses 10% a season, and a starving city with its garrison under half strength surrenders. Walls lose a quarter point a season, plus half a point per sappers group. Progress stays on the city when a siege ends; food refills and walls repair slowly. Assaults face the damaged walls, and a starving garrison fights at 70% morale. Foraging or ravaging the ring shortens the city's food. Besieged cities don't grow or refill their garrison.
+- Client: the attack dialog (Attack, Siege, Withdraw; for your own siege, progress with Attack and Lift siege), turn news in the HUD (starving, surrendered, lifted), the siege ring with tents, and "Besieging {city}" in the army panel. Checked by hand in headless Chromium: Legio I besieged Caere from next to Roma (so it kept refilling); Caere started starving on turn 4 and surrendered on turn 11; Save and Load kept the siege; Lift siege worked.
+- Open: sieges are slow (Caere took 11 seasons with no sappers and no raiding first); all numbers are first guesses.
+
 ## 2026-12-10: Hosting in Portainer
 
 - Added a Dockerfile (tests and typecheck run inside the build, then nginx serves the built client), `docker-compose.yml` for a Portainer Git repository stack with `pull_policy: build`, and GitHub Actions CI that tests and test-builds the image. Portainer polls `main` every 5 minutes and rebuilds on change; setup steps are in `docs/deploy.md`.
