@@ -1,5 +1,12 @@
 # History
 
+## 2026-12-16: Battle system prototypes
+
+- Brainstorming a hand-played battle system. Nothing is decided and no design doc is approved.
+- User decisions so far: try several ideas before choosing, aiming for the most fun that keeps tactical depth; camp followers are cards, not units on the field.
+- Built eight throwaway prototypes (lanes, spire, ranks, three fronts, chessboard, command dice, autobattler, delayed orders). See `spikes/battle-cards/README.md`.
+- Open: the user has not yet compared them. Balance was tuned against simple bots only.
+
 ## 2026-12-10: Milestone 3b, sieges
 
 - Pat's changes to the 3b design: attacking a city offers Attack, Siege or Withdraw; Hold is removed everywhere (battles always use the former Attack bonuses); a besieged city is shown on the map. Plan: `docs/superpowers/plans/2026-12-10-milestone-3b-sieges.md` (5 tasks, inline).
