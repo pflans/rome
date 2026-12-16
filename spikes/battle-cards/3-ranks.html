@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Battle prototype (throwaway)</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<div id="app"></div>
+<script src="common.js"></script>
+<script>
+// 3 · Ranks: Darkest Dungeon style. Rank 1 is the front; each skill works from some ranks and reaches some ranks.
+const R = [1, 2, 3, 4];
+const PACE = 0.45; // damage scale for both sides
+const HARD = 2.7; // enemy strength
+const SKILLS = {
+  hastati: [
+    { name: 'Stab', from: [1,2], to: [1,2], mul: 1 },
+    { name: 'Shield shove', from: [1], to: [1,2], mul: 0.6, push: 1, shock: 6 },
+    { name: 'Pila', from: [2,3], to: [1,2,3], mul: 0.7, shock: 10 },
+    { name: 'Hold', from: R, guard: true, heal: 8 },
+  ],
+  legionaries: [
+    { name: 'Gladius', from: [1,2], to: [1,2], mul: 1 },
+    { name: 'Press', from: [1,2], to: [1], mul: 0.7, shock: 18 },
+    { name: 'Testudo', from: R, guard: true, heal: 8 },
+    { name: 'Advance', from: [2,3,4], move: -1, guard: true },
+  ],
+  velites: [
+    { name: 'Javelins', from: [2,3,4], to: R, mul: 0.9 },
+    { name: 'Harry', from: [2,3,4], to: R, mul: 0.4, mark: true },
+    { name: 'Slip back', from: [1,2,3], move: 1, heal: 8 },
+    { name: 'Knives', from: [1], to: [1], mul: 0.4 },
+  ],
+  equites: [
+    { name: 'Charge', from: [2,3,4], to: [1,2], mul: 1.5, move: -3 },
+    { name: 'Ride round', from: R, to: [3,4], mul: 1 },
+    { name: 'Skirmish', from: [1,2], to: [1,2], mul: 0.7, move: 2 },
+    { name: 'Regroup', from: R, move: 1, heal: 12 },
+  ],
+  hoplites: [
+    { name: 'Spear thrust', from: [1,2], to: [1,2], mul: 1 },
+    { name: 'Push of shields', from: [1], to: [1], mul: 0.6, push: 1, shock: 8 },
+    { name: 'Phalanx', from: R, guard: true, heal: 6 },
+    { name: 'Step up', from: [3,4], move: -1, heal: 6 },
+  ],
+  peltasts: [
+    { name: 'Javelins', from: [2,3,4], to: R, mul: 1 },
+    { name: 'Taunt', from: R, to: R, mul: 0.2, shock: 12 },
+    { name: 'Knives', from: [1], to: [1], mul: 0.4 },
+  ],
+  gcav: [
+    { name: 'Charge', from: [2,3,4], to: [1,2], mul: 1.4, move: -3 },
+    { name: 'Ride round', from: R, to: [3,4], mul: 0.7 },
+    { name: 'Wheel away', from: [1], move: 2, heal: 8 },
+  ],
+};
+const SPEED = { equites: 8, gcav: 7, velites: 6, peltasts: 5, hastati: 4, legionaries: 4, hoplites: 3 };
+
+const sideOf = (S, u) => S.mine.includes(u) ? S.mine : S.foes;
+const all = S => [...S.mine, ...S.foes];
+const active = S => all(S).find(u => u.key === S.order[0]);
+const rankOf = (S, u) => sideOf(S, u).indexOf(u) + 1;
+const usable = (S, u, s) => s.from.includes(rankOf(S, u)) && (!s.to || s.to.some(r => r <= (S.mine.includes(u) ? S.foes : S.mine).length));
+function shift(list, u, by) {
+  const i = list.indexOf(u);
+  list.splice(i, 1);
+  list.splice(Math.max(0, Math.min(list.length, i + by)), 0, u);
+}
+function newRound(S) {
+  S.round++;
+  S.order = all(S).map(u => [u.key, SPEED[u.id] + Math.random() * 3]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+}
+function sweep(S) {
+  let again = true;
+  while (again) {
+    again = false;
+    for (const side of [S.mine, S.foes]) for (const u of side.filter(broken)) {
+      say(S, `${side === S.mine ? 'Your' : 'Enemy'} ${u.name} ${fate(u)}.`);
+      side.splice(side.indexOf(u), 1);
+      S.order = S.order.filter(k => k !== u.key);
+      side.forEach(o => o.mor -= 12);
+      again = true;
+    }
+  }
+  if (!S.foes.length) S.over = 'Victory';
+  else if (!S.mine.length) S.over = 'Defeat';
+}
+function use(S, u, s, rank) {
+  const own = sideOf(S, u), them = own === S.mine ? S.foes : S.mine;
+  if (s.to) {
+    const t = them[rank - 1];
+    const mul = PACE * s.mul * (t.marked ? 1.5 : 1) * (t.guard ? 0.5 : 1);
+    const n = damage(u, t, mul);
+    hurt(t, n, t.guard ? 0 : s.shock ?? 0);
+    say(S, `${u.name} · ${s.name} → ${t.name}: ${n}.`);
+    t.marked = !!s.mark;
+    if (s.push && !t.guard) shift(them, t, s.push);
+  } else say(S, `${u.name} · ${s.name}.`);
+  if (s.guard) u.guard = true;
+  if (s.heal) u.mor = Math.min(u.morale, u.mor + s.heal);
+  if (s.move) shift(own, u, s.move);
+  sweep(S);
+}
+/** Enemies act until one of yours is up. */
+function advance(S) {
+  while (!S.over) {
+    if (!S.order.length) newRound(S);
+    const u = active(S);
+    u.guard = false;
+    if (S.mine.includes(u)) return;
+    const options = [];
+    SKILLS[u.id].forEach(s => {
+      if (!usable(S, u, s)) return;
+      if (!s.to) return options.push({ s, w: u.mor < u.morale / 2 ? 30 : 6 });
+      for (const r of s.to) {
+        const t = S.mine[r - 1];
+        if (t) options.push({ s, r, w: damage(u, t, s.mul * (t.guard ? 0.5 : 1)) + (s.shock ?? 0) + (t.mor < 30 ? 25 : 0) + Math.random() * 25 });
+      }
+    });
+    const best = options.sort((a, b) => b.w - a.w)[0];
+    S.order.shift();
+    if (best) use(S, u, best.s, best.r);
+  }
+}
+
+run({
+  title: '3 · Ranks',
+  help: `<p>Units act one at a time, fastest first (blue outline). Pick one of its skills, then a target. Rank 1 is the front, nearest the middle.
+    Each skill works only from some ranks and reaches only some ranks, so pushing an enemy out of place can silence it, and losing your order can silence you.</p>
+    <p>Harry marks a target: the next hit on it does 50% more. Guarding halves damage until that unit's next turn. Curius can rally everyone once.</p>`,
+  init() {
+    const S = {
+      mine: ['legionaries', 'hastati', 'velites', 'equites'].map((id, i) => mk(id, { key: `m${i}` })),
+      foes: ['hoplites', 'hoplites', 'peltasts', 'gcav'].map((id, i) => mk(id, { key: `f${i}`, atk: Math.round(UNITS[id].atk * HARD) })),
+      order: [], round: 0, rally: true, over: null, log: [],
+    };
+    // Deeper units, so a fight lasts long enough for position to matter.
+    for (const u of all(S)) { u.men = u.max = u.max * 2; u.morale += 30; u.mor = u.morale; u.atk = Math.round(u.atk * 1.4); }
+    advance(S);
+    return S;
+  },
+  moves(S) {
+    const u = active(S), out = [{ a: 'pass' }];
+    if (S.rally) out.push({ a: 'rally' });
+    SKILLS[u.id].forEach((s, i) => {
+      if (!usable(S, u, s)) return;
+      if (!s.to) out.push({ a: `s${i}` });
+      else s.to.filter(r => r <= S.foes.length).forEach(r => out.push({ a: `s${i}`, b: `e${r}` }));
+    });
+    return out;
+  },
+  apply(S, m) {
+    const u = active(S);
+    if (m.a === 'rally') { S.rally = false; S.mine.forEach(o => o.mor = Math.min(o.morale, o.mor + 30)); return say(S, 'Curius rallies the line: +30 morale.'); }
+    S.order.shift();
+    if (m.a !== 'pass') use(S, u, SKILLS[u.id][+m.a.slice(1)], m.b && +m.b.slice(1));
+    advance(S);
+  },
+  view(S) {
+    const u = S.over ? null : active(S);
+    const unit = (o, r, foe) => box(foe ? `e${r}` : `me${r}`, `<small>rank ${r}</small><br>${stats(o)}${o.guard ? '<br><span class="gold">guarding</span>' : ''}${o.marked ? '<br><span class="warn">marked</span>' : ''}`, `${foe ? 'foe' : ''} ${o === u ? 'act' : ''}`);
+    const skills = u ? SKILLS[u.id].map((s, i) => box(`s${i}`, `<b>${s.name}</b><br><small>from ${s.from.join('')}${s.to ? ` → hits ${s.to.join('')}` : ''}${s.mul ? ` · ${Math.round(s.mul * 100)}%` : ''}${s.shock ? ` · -${s.shock} mor` : ''}${s.push ? ' · push back' : ''}${s.mark ? ' · mark' : ''}${s.guard ? ' · guard' : ''}${s.move ? ` · move ${s.move < 0 ? 'forward' : 'back'} ${Math.abs(s.move)}` : ''}${s.heal ? ` · +${s.heal} mor` : ''}</small>`, usable(S, u, s) ? '' : 'off')).join('') : '';
+    return `<div>Round ${S.round} · Next: ${S.order.slice(1, 5).map(k => all(S).find(o => o.key === k).name).join(', ') || '—'}</div>
+      <div class="row line" style="justify-content:center">${S.mine.map((o, i) => unit(o, i + 1, false)).reverse().join('')}<div style="width:24px"></div>${S.foes.map((o, i) => unit(o, i + 1, true)).join('')}</div>
+      ${u ? `<h3>${u.name} to act</h3><div class="row">${skills}</div><button data-k="pass">Pass</button> ${S.rally ? '<button data-k="rally">Curius: rally (once)</button>' : ''}` : ''}`;
+  },
+  score: S => S.over === 'Victory' ? 1e6 : S.over === 'Defeat' ? -1e6
+    : S.mine.reduce((t, u) => t + u.men + u.mor * 2 + 100, 0) - S.foes.reduce((t, u) => t + u.men + u.mor * 2 + 150 - (u.marked ? 20 : 0), 0),
+});
+</script></body></html>

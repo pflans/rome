@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Battle prototype (throwaway)</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<div id="app"></div>
+<script src="common.js"></script>
+<script>
+// 2 · Spire: the army fights as one; units supply cards. Three battles, a new card after each.
+const CARD = {
+  javelins:  { name: 'Javelins', cost: 1, cls: 'missile', dmg: 30, apply: 'disorder', text: 'Velites. 30 and Disorder (next melee hit +50%).' },
+  gladius:   { name: 'Gladius', cost: 1, cls: 'heavy', dmg: 45, text: 'Hastati. 45.' },
+  shields:   { name: 'Shield wall', cost: 1, block: 45, self: true, text: 'Stop 45 losses this turn.' },
+  charge:    { name: 'Charge', cost: 2, cls: 'cavalry', dmg: 75, shock: 10, text: 'Equites. 75 and -10 morale. Spears strike back.' },
+  standfast: { name: 'Curius: Stand fast', cost: 1, self: true, heal: 25, block: 15, text: '+25 morale, stop 15.' },
+  pila:      { name: 'Pila storm', cost: 2, cls: 'missile', dmg: 30, all: true, apply: 'disorder', text: '30 and Disorder to every enemy.' },
+  triarii:   { name: 'Triarii', cost: 2, self: true, block: 80, heal: 10, text: 'Stop 80 losses, +10 morale.' },
+  wedge:     { name: 'Wedge', cost: 1, cls: 'heavy', dmg: 30, shock: 25, text: '30 and -25 morale.' },
+  pursuit:   { name: 'Ride them down', cost: 1, cls: 'cavalry', dmg: 40, finisher: true, text: '40, tripled against Disorder. Spears strike back.' },
+  surgeon:   { name: 'Field surgery', cost: 1, self: true, mend: 70, once: true, text: 'Recover 70 men. Once per battle.' },
+  horns:     { name: 'War horns', cost: 0, self: true, energy: 1, draw: 1, text: '+1 energy, draw 1.' },
+  volley:    { name: 'Second volley', cost: 0, cls: 'missile', dmg: 18, text: '18. Free.' },
+};
+const HARD = 1.6; // difficulty
+const START = ['javelins','javelins','gladius','gladius','gladius','shields','shields','shields','charge','standfast'];
+const REWARDS = ['pila','triarii','wedge','pursuit','surgeon','horns','volley'];
+const BATTLES = [['peltasts','hoplites'], ['gcav','hoplites','peltasts'], ['hoplites','gcav','hoplites']];
+
+function intent(S, e) {
+  const r = rnd(10);
+  e.intent = r < 6 ? { kind: 'attack', n: Math.round(e.atk * HARD * (0.8 + 0.2 * S.battle)) }
+    : r < 8 ? { kind: 'terror', n: Math.round((14 + 3 * S.battle) * HARD) }
+    : e.cls === 'cavalry' ? { kind: 'attack', n: Math.round(e.atk * HARD * 1.7) } : { kind: 'brace', n: 40 };
+}
+function deal(S, n) {
+  while (S.hand.length < n) {
+    if (!S.deck.length) { if (!S.discard.length) return; S.deck = shuffle(S.discard); S.discard = []; }
+    S.hand.push(S.deck.pop());
+  }
+}
+function fight(S) {
+  S.foes = BATTLES[S.battle].map(id => mk(id, { guard: 0, disorder: false, men: Math.round(UNITS[id].men * HARD), max: Math.round(UNITS[id].men * HARD) }));
+  S.foes.forEach(e => intent(S, e));
+  Object.assign(S, { deck: shuffle([...S.cards]), hand: [], discard: [], energy: 3, block: 0, used: [] });
+  deal(S, 5);
+}
+function cleanup(S) {
+  for (const e of S.foes.filter(broken)) {
+    say(S, `${e.name} ${fate(e)}.`);
+    S.foes.splice(S.foes.indexOf(e), 1);
+    S.foes.forEach(o => o.mor -= 15);
+  }
+  S.foes.filter(broken).length && cleanup(S);
+  if (S.men <= 0 || S.mor <= 0) S.over = 'Defeat';
+  else if (!S.foes.length) {
+    if (S.battle === 2) S.over = 'Victory';
+    else S.offer = shuffle([...REWARDS]).slice(0, 3);
+  }
+}
+function strike(S, c, e) {
+  const hits = e.cls;
+  let mul = match(c.cls, hits);
+  if (c.finisher && e.disorder) mul *= 3;
+  else if (e.disorder && c.cls !== 'missile') mul *= 1.5;
+  if (c.cls !== 'missile') e.disorder = false;
+  if (c.apply === 'disorder') e.disorder = true;
+  let n = Math.round(c.dmg * mul);
+  const stopped = Math.min(e.guard, n); e.guard -= stopped; n -= stopped;
+  hurt(e, n, c.shock ?? 0);
+  say(S, `${c.name} hits ${e.name}: ${n}${stopped ? ` (${stopped} stopped)` : ''}.`);
+  if (c.cls === 'cavalry' && e.cls === 'spear' && !broken(e)) { S.men -= 30; S.mor -= 5; say(S, 'The spears strike back: 30.'); }
+}
+
+run({
+  title: '2 · Spire',
+  help: `<p>Your whole army is one block with shared men and morale. Play cards with 3 energy, then end the turn: each enemy does what it shows.
+    Click a card, then an enemy. Win three battles; losses carry over (a little recovers) and you add a card after each.</p>
+    <p>Disorder makes the next melee hit 50% stronger. Cavalry are poor against spears and great against missiles. Terror attacks morale and ignores shields.</p>`,
+  init() {
+    const S = { men: 900, max: 900, mor: 100, battle: 0, cards: [...START], offer: null, over: null, log: [] };
+    fight(S);
+    return S;
+  },
+  moves(S) {
+    if (S.offer) return S.offer.map((_, i) => ({ a: `r${i}` }));
+    const out = [{ a: 'end' }];
+    S.hand.forEach((id, i) => {
+      const c = CARD[id];
+      if (c.cost > S.energy || (c.once && S.used.includes(id))) return;
+      if (c.self || c.all) out.push({ a: `h${i}` });
+      else S.foes.forEach((_, j) => out.push({ a: `h${i}`, b: `e${j}` }));
+    });
+    return out;
+  },
+  apply(S, m) {
+    if (S.offer) {
+      S.cards.push(S.offer[+m.a.slice(1)]);
+      S.offer = null; S.battle++;
+      S.men = Math.min(S.max, S.men + 120); S.mor = Math.min(100, S.mor + 40);
+      say(S, `— Battle ${S.battle + 1} —`);
+      return fight(S);
+    }
+    if (m.a === 'end') {
+      for (const e of S.foes) {
+        e.guard = 0; e.disorder = false;
+        const it = e.intent;
+        if (it.kind === 'brace') e.guard = it.n;
+        else if (it.kind === 'terror') { S.mor -= it.n; say(S, `${e.name} terrify you: -${it.n} morale.`); }
+        else {
+          const stopped = Math.min(S.block, it.n); S.block -= stopped;
+          const n = it.n - stopped;
+          S.men -= n; S.mor -= Math.round(n / 14);
+          say(S, `${e.name} attack: ${n}${stopped ? ` (${stopped} stopped)` : ''}.`);
+        }
+        intent(S, e);
+      }
+      S.block = 0; S.energy = 3; S.discard.push(...S.hand); S.hand = []; deal(S, 5);
+      return cleanup(S);
+    }
+    const i = +m.a.slice(1), id = S.hand[i], c = CARD[id];
+    S.energy -= c.cost;
+    S.hand.splice(i, 1);
+    if (c.once) S.used.push(id); else S.discard.push(id);
+    if (c.self) {
+      S.block += c.block ?? 0;
+      S.mor = Math.min(100, S.mor + (c.heal ?? 0));
+      S.men = Math.min(S.max, S.men + (c.mend ?? 0));
+      S.energy += c.energy ?? 0;
+      if (c.draw) deal(S, S.hand.length + c.draw);
+      say(S, `${c.name}.`);
+    } else for (const e of c.all ? [...S.foes] : [S.foes[+m.b.slice(1)]]) strike(S, c, e);
+    cleanup(S);
+  },
+  view(S) {
+    const cardBox = (id, key, off) => box(key, `<b>${CARD[id].name}</b> (${CARD[id].cost})<br><small>${CARD[id].text}</small>`, off ? 'off' : '');
+    if (S.offer) return `<h3>Battle won. Add one card to your deck.</h3><div class="row">${S.offer.map((id, i) => cardBox(id, `r${i}`)).join('')}</div>`;
+    const foes = S.foes.map((e, j) => box(`e${j}`, `${stats(e)}${e.guard ? `<br>Shield ${e.guard}` : ''}${e.disorder ? '<br><span class="gold">Disorder</span>' : ''}
+      <br><span class="warn">${e.intent.kind === 'attack' ? `Attack ${e.intent.n}` : e.intent.kind === 'terror' ? `Terror -${e.intent.n} morale` : 'Brace'}</span>`, 'foe')).join('');
+    return `<div>Battle ${S.battle + 1} of 3 · Energy <b class="gold">${S.energy}</b> · Deck ${S.deck.length}</div><div class="row">${foes}</div>
+      <div class="row"><div class="box"><b>Your army</b><br>Men ${Math.max(0, S.men)}/${S.max}<br>Morale ${Math.max(0, S.mor)}<br>Shield ${S.block}</div></div>
+      <div class="row">${S.hand.map((id, i) => cardBox(id, `h${i}`, CARD[id].cost > S.energy || (CARD[id].once && S.used.includes(id)))).join('')}</div>
+      <button data-k="end">End turn</button>`;
+  },
+  score: S => S.over === 'Victory' ? 1e6 : S.over === 'Defeat' ? -1e6
+    : (S.offer ? 5000 : 0) + S.battle * 10000 + S.men + S.mor * 3 + S.block * 0.5 - S.foes.reduce((t, e) => t + e.men + e.mor * 2 - (e.disorder ? 25 : 0), 0),
+});
+</script></body></html>

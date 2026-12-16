@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Battle prototype (throwaway)</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<div id="app"></div>
+<script src="common.js"></script>
+<script>
+// 6 · Command dice: roll, then decide which unit gets which die. Enemy dice and targets are visible.
+const SPECIAL = {
+  velites: 'Low dice are good: 1-3 hit 60% harder.',
+  hastati: '4+: pila, -12 morale.',
+  legionaries: 'Shield: stops die × 15 on any unit.',
+  equites: '5+: charge, 60% harder.',
+};
+const HARD = 2.7; // enemy strength
+const power = die => 0.3 + die * 0.14;
+function bonus(u, die) {
+  if (u.id === 'velites' && die <= 3) return 1.6 * power(4) / power(die);
+  return u.id === 'equites' && die >= 5 ? 1.6 : 1;
+}
+function preview(u, t, die) {
+  return damage(u, t, power(die) * bonus(u, die));
+}
+function roll(S) {
+  S.dice = [0, 1, 2, 3].map(() => 1 + rnd(6));
+  S.mine.forEach(u => { u.acted = false; u.block = 0; });
+  for (const e of S.foes) {
+    e.die = 1 + rnd(6);
+    e.halved = false;
+    // Enemies go for whoever they hurt most, or whoever is close to breaking.
+    e.target = [...S.mine].sort((a, b) => (damage(e, b, 1) + (b.mor < 30 ? 30 : 0) + Math.random() * 20) - (damage(e, a, 1) + (a.mor < 30 ? 30 : 0) + Math.random() * 20))[0].key;
+  }
+}
+const enemyHit = (S, e) => {
+  const t = S.mine.find(u => u.key === e.target) ?? S.mine[0];
+  return { t, n: damage(e, t, power(e.die) * (e.halved ? 0.5 : 1)) };
+};
+function sweep(S) {
+  for (const side of ['mine', 'foes']) for (const u of S[side].filter(broken)) {
+    say(S, `${side === 'mine' ? 'Your' : 'Enemy'} ${u.name} ${fate(u)}.`);
+    S[side].splice(S[side].indexOf(u), 1);
+    S[side].forEach(o => o.mor -= 12);
+  }
+  if (S.mine.some(broken) || S.foes.some(broken)) return sweep(S);
+  while (S.foes.length < 3 && S.waiting.length) {
+    const e = S.waiting.shift();
+    S.foes.push({ ...e, die: 0, target: null });
+    say(S, `${e.name} come up to the line.`);
+  }
+  if (!S.foes.length) S.over = 'Victory';
+  else if (!S.mine.length) S.over = 'Defeat';
+}
+const boost = id => mk(id, { atk: Math.round(UNITS[id].atk * HARD), men: Math.round(UNITS[id].men * 1.2), max: Math.round(UNITS[id].men * 1.2) });
+
+run({
+  title: '6 · Command dice',
+  help: `<p>Each turn you roll four dice. Click a die, then a square in the table to order that unit against that enemy (or to use its own action). Each unit acts once.
+    A bigger die hits harder. Then end the turn and the enemies strike with the dice and targets shown.</p>
+    <p><b>Clash:</b> attack an enemy with a die at least as high as its own and its strike is halved. Curius can reroll your unused dice twice per battle.
+    Any unit can Steady (die × 6 morale).</p>`,
+  init() {
+    const S = {
+      mine: ['velites', 'hastati', 'legionaries', 'equites'].map((id, i) => mk(id, { key: `m${i}`, block: 0, acted: false })),
+      foes: ['hoplites', 'peltasts', 'gcav'].map((id, i) => ({ ...boost(id), key: `f${i}` })),
+      waiting: ['hoplites', 'gcav', 'peltasts'].map((id, i) => ({ ...boost(id), key: `f${i + 3}` })),
+      dice: [], rerolls: 2, turn: 1, over: null, log: [],
+    };
+    roll(S);
+    return S;
+  },
+  moves(S) {
+    const out = [{ a: 'end' }];
+    if (S.rerolls && S.dice.some(d => d)) out.push({ a: 'reroll' });
+    S.dice.forEach((die, i) => {
+      if (!die) return;
+      for (const u of S.mine.filter(u => !u.acted)) {
+        for (const e of S.foes) out.push({ a: `d${i}`, b: `${u.key}-${e.key}` });
+        out.push({ a: `d${i}`, b: `${u.key}-steady` });
+        if (u.id === 'legionaries') for (const o of S.mine) out.push({ a: `d${i}`, b: `${u.key}-shield${o.key}` });
+      }
+    });
+    return out;
+  },
+  apply(S, m) {
+    if (m.a === 'reroll') {
+      S.rerolls--;
+      S.dice = S.dice.map(d => d && 1 + rnd(6));
+      return say(S, 'Curius rerolls.');
+    }
+    if (m.a === 'end') {
+      for (const e of [...S.foes]) {
+        if (!e.die || !S.mine.length) continue;
+        const { t, n } = enemyHit(S, e);
+        const stopped = Math.min(t.block, n);
+        t.block -= stopped;
+        hurt(t, n - stopped);
+        say(S, `${e.name} hit ${t.name}: ${n - stopped}${stopped ? ` (${stopped} stopped)` : ''}.`);
+      }
+      sweep(S);
+      if (!S.over) { S.turn++; roll(S); }
+      return;
+    }
+    const i = +m.a.slice(1), die = S.dice[i];
+    const [who, what] = m.b.split('-');
+    const u = S.mine.find(o => o.key === who);
+    S.dice[i] = 0;
+    u.acted = true;
+    if (what === 'steady') { u.mor = Math.min(u.morale, u.mor + die * 6); return say(S, `${u.name} steady: +${die * 6} morale.`); }
+    if (what.startsWith('shield')) {
+      const o = S.mine.find(o => o.key === what.slice(6));
+      o.block += die * 15;
+      return say(S, `${u.name} shield ${o.name}: ${die * 15}.`);
+    }
+    const e = S.foes.find(o => o.key === what);
+    const n = preview(u, e, die);
+    hurt(e, n, u.id === 'hastati' && die >= 4 ? 12 : 0);
+    if (die >= e.die) e.halved = true;
+    say(S, `${u.name} (${die}) → ${e.name}: ${n}${die >= e.die ? ', clash' : ''}.`);
+    sweep(S);
+  },
+  view(S) {
+    const incoming = u => S.foes.filter(e => e.die && e.target === u.key).reduce((t, e) => t + enemyHit(S, e).n, 0);
+    const head = S.foes.map(e => `<th class="foe">${stats(e)}<br>${e.die && S.mine.length ? `<span class="warn">die ${e.die} → ${enemyHit(S, e).t.name}: ${enemyHit(S, e).n}${e.halved ? ' (halved)' : ''}</span>` : '<small>just arrived</small>'}</th>`).join('');
+    const rows = S.mine.map(u => `<tr><th class="${u.acted ? 'off' : ''}">${stats(u)}<br><span class="warn">taking ${incoming(u)}</span>${u.block ? `<br><span class="gold">shield ${u.block}</span>` : ''}<br><small>${SPECIAL[u.id]}</small></th>
+      ${S.foes.map(e => `<td data-k="${u.key}-${e.key}" class="${u.acted ? 'off' : ''}">attack<br><small>×${match(u.cls, e.cls)}</small></td>`).join('')}
+      <td data-k="${u.key}-steady" class="${u.acted ? 'off' : ''}">steady</td>
+      ${u.id === 'legionaries' ? S.mine.map(o => `<td data-k="${u.key}-shield${o.key}" class="${u.acted ? 'off' : ''}">shield<br><small>${o.name}</small></td>`).join('') : ''}</tr>`).join('');
+    return `<div>Turn ${S.turn} · Enemy still behind: ${S.waiting.length}</div>
+      <div class="row">${S.dice.map((d, i) => d ? box(`d${i}`, `<span style="font-size:32px">${'⚀⚁⚂⚃⚄⚅'[d - 1]}</span> ${d}`) : '').join('')}</div>
+      <table><tr><th></th>${head}</tr>${rows}</table>
+      <button data-k="end">End turn</button> ${S.rerolls ? `<button data-k="reroll">Curius: reroll (${S.rerolls})</button>` : ''}`;
+  },
+  score(S) {
+    if (S.over) return S.over === 'Victory' ? 1e6 : -1e6;
+    let n = S.mine.reduce((t, u) => t + u.men + u.mor * 2 + 150, 0) - [...S.foes, ...S.waiting].reduce((t, u) => t + u.men + u.mor * 2 + 150, 0);
+    for (const e of S.foes) if (e.die) { const h = enemyHit(S, e); n -= Math.max(0, h.n - h.t.block) * 1.5; }
+    return n + S.turn * 5;
+  },
+});
+</script></body></html>

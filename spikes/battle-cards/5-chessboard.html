@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Battle prototype (throwaway)</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<div id="app"></div>
+<script src="common.js"></script>
+<script>
+// 5 · Chessboard: Into the Breach style. No luck; every enemy attack is marked before you move.
+const W = 5, H = 6;
+const HARD = 6; // extra enemies on top of the three reinforcements
+const KIND = {
+  hastati:     { name: 'Hastati', cls: 'heavy', hp: 4, atk: 2, move: 2, reach: [1], push: true },
+  legionaries: { name: 'Legionaries', cls: 'heavy', hp: 5, atk: 2, move: 2, reach: [1], push: true },
+  velites:     { name: 'Velites', cls: 'missile', hp: 2, atk: 1, move: 3, reach: [2, 3] },
+  equites:     { name: 'Equites', cls: 'cavalry', hp: 3, atk: 2, move: 4, reach: [1] },
+  hoplites:    { name: 'Hoplites', cls: 'spear', hp: 4, atk: 2, move: 1, reach: [1] },
+  peltasts:    { name: 'Peltasts', cls: 'missile', hp: 2, atk: 1, move: 2, reach: [2, 3] },
+  gcav:        { name: 'Greek cav.', cls: 'cavalry', hp: 3, atk: 2, move: 3, reach: [1] },
+};
+const BONUS = { spear: 'cavalry', cavalry: 'missile', heavy: 'missile' };
+const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+const inside = p => p.x >= 0 && p.x < W && p.y >= 0 && p.y < H;
+const at = (S, p) => S.units.find(u => u.x === p.x && u.y === p.y);
+const key = p => `t${p.x}_${p.y}`;
+const tile = k => { const [x, y] = k.slice(1).split('_').map(Number); return { x, y }; };
+const piece = (id, x, y, side) => ({ id, ...KIND[id], x, y, side, max: KIND[id].hp, moved: false, done: false, aim: null, from: 0 });
+const SIDES = [[1,0],[-1,0],[0,1],[0,-1]];
+
+/** Squares a unit can walk to, not passing through anyone. */
+function reachable(S, u) {
+  const seen = new Set([key(u)]), out = [];
+  let edge = [u];
+  for (let step = 0; step < u.move; step++) {
+    const next = [];
+    for (const p of edge) for (const [dx, dy] of SIDES) {
+      const q = { x: p.x + dx, y: p.y + dy };
+      if (!inside(q) || seen.has(key(q)) || at(S, q)) continue;
+      seen.add(key(q)); next.push(q); out.push(q);
+    }
+    edge = next;
+  }
+  return out;
+}
+function strength(S, u, target) {
+  const opposite = { x: 2 * target.x - u.x, y: 2 * target.y - u.y };
+  const flank = dist(u, target) === 1 && at(S, opposite)?.side === u.side;
+  return u.atk + (BONUS[u.cls] === target.cls ? 1 : 0) + (flank ? 1 : 0) + (u.cls === 'cavalry' && u.from >= 2 ? 1 : 0);
+}
+function sweep(S) {
+  for (const u of S.units.filter(u => u.hp <= 0)) say(S, `${u.side === 'me' ? 'Your' : 'Enemy'} ${u.name} destroyed.`);
+  S.units = S.units.filter(u => u.hp > 0);
+  if (!S.units.some(u => u.side === 'it') && !S.waiting.length) S.over = 'Victory';
+  else if (!S.units.some(u => u.side === 'me')) S.over = 'Defeat';
+}
+function attack(S, u, t) {
+  const n = strength(S, u, t);
+  t.hp -= n;
+  say(S, `${u.name} hit ${t.name} for ${n}.`);
+  if (u.push && t.hp > 0) {
+    const q = { x: t.x + Math.sign(t.x - u.x), y: t.y + Math.sign(t.y - u.y) };
+    const block = inside(q) && at(S, q);
+    if (!inside(q) || block) {
+      t.hp -= 1; if (block) block.hp -= 1;
+      say(S, `${t.name} has nowhere to go: 1 extra${block ? `, and ${block.name} take 1` : ''}.`);
+    } else {
+      // A shoved enemy drags its planned attack with it.
+      if (t.aim) t.aim = { x: t.aim.x + q.x - t.x, y: t.aim.y + q.y - t.y };
+      t.x = q.x; t.y = q.y;
+    }
+  }
+  sweep(S);
+}
+/** Enemies move, then mark the square they will strike next. */
+function enemyMoves(S) {
+  const foes = () => S.units.filter(u => u.side === 'me');
+  for (const u of S.units.filter(u => u.side === 'it')) {
+    const taken = S.units.filter(o => o !== u && o.aim).map(o => key(o.aim));
+    let best = null;
+    for (const p of [{ x: u.x, y: u.y }, ...reachable(S, u)]) for (const t of foes()) {
+      const d = dist(p, t), ok = u.reach.includes(d);
+      const score = (ok ? 100 - t.hp * 3 + (BONUS[u.cls] === t.cls ? 20 : 0) - (taken.includes(key(t)) ? 30 : 0) : 0) - Math.abs(d - u.reach[0]) * 5 + Math.random() * 4;
+      if (!best || score > best.score) best = { p, t, ok, score };
+    }
+    if (!best) continue;
+    u.from = dist(u, best.p);
+    u.x = best.p.x; u.y = best.p.y;
+    u.aim = best.ok ? { x: best.t.x, y: best.t.y } : null;
+  }
+}
+function arrive(S) {
+  while (S.waiting.length && S.waiting[0].turn <= S.turn) {
+    const spot = shuffle([0, 1, 2, 3, 4]).map(x => ({ x, y: 0 })).find(p => !at(S, p));
+    if (!spot) return;
+    const { id } = S.waiting.shift();
+    S.units.push(piece(id, spot.x, spot.y, 'it'));
+    say(S, `${KIND[id].name} arrive at the far edge.`);
+  }
+}
+
+run({
+  title: '5 · Chessboard',
+  help: `<p>No dice. Red squares are where enemies will strike when you end the turn, whoever is standing there, their own side included.
+    Each of your units may move, then attack. Click a unit, then a square. Curius lets one unit act again, once.</p>
+    <p>Heavy infantry shove their target back one square, and a shoved enemy's strike square moves with it. Shoving into a unit or off the board hurts.
+    +1 damage: attacking from opposite a friend, cavalry after moving 2 or more, spears on cavalry, cavalry and heavy on missiles. Win within 10 turns.</p>`,
+  init() {
+    const S = { turn: 1, curius: true, over: null, log: [], units: [
+      piece('hastati', 1, 4, 'me'), piece('legionaries', 2, 4, 'me'), piece('velites', 3, 5, 'me'), piece('equites', 4, 4, 'me'),
+      piece('hoplites', 1, 1, 'it'), piece('hoplites', 3, 1, 'it'), piece('peltasts', 2, 0, 'it'), piece('gcav', 0, 0, 'it'),
+    ], waiting: [{ id: 'hoplites', turn: 3 }, { id: 'gcav', turn: 4 }, { id: 'peltasts', turn: 5 },
+      ...[['hoplites', 6], ['gcav', 7], ['hoplites', 7], ['gcav', 8], ['hoplites', 8], ['peltasts', 9]].slice(0, HARD).map(([id, turn]) => ({ id, turn }))] };
+    enemyMoves(S);
+    return S;
+  },
+  moves(S) {
+    const out = [{ a: 'end' }];
+    for (const u of S.units.filter(u => u.side === 'me')) {
+      if (u.done) { if (S.curius) out.push({ a: 'curius', b: key(u) }); continue; }
+      if (!u.moved) for (const p of reachable(S, u)) out.push({ a: key(u), b: key(p) });
+      for (const t of S.units.filter(t => t.side === 'it' && u.reach.includes(dist(u, t)))) out.push({ a: key(u), b: key(t) });
+    }
+    return out;
+  },
+  apply(S, m) {
+    if (m.a === 'curius') {
+      const u = at(S, tile(m.b));
+      S.curius = false; u.done = false; u.moved = false;
+      return say(S, `Curius drives the ${u.name} on.`);
+    }
+    if (m.a === 'end') {
+      for (const u of S.units.filter(u => u.side === 'it' && u.aim)) {
+        const t = u.hp > 0 && inside(u.aim) && at(S, u.aim);
+        if (!t) continue;
+        const n = strength(S, u, t);
+        t.hp -= n;
+        say(S, `${u.name} strike ${t.name} for ${n}.`);
+      }
+      S.units.forEach(u => Object.assign(u, { aim: null, moved: false, done: false, from: 0 }));
+      sweep(S);
+      if (S.over) return;
+      if (++S.turn > 10) return S.over = 'Defeat';
+      arrive(S);
+      return enemyMoves(S);
+    }
+    const u = at(S, tile(m.a)), p = tile(m.b), t = at(S, p);
+    if (t) { attack(S, u, t); u.done = true; }
+    else { u.from = dist(u, p); u.x = p.x; u.y = p.y; u.moved = true; }
+  },
+  view(S) {
+    const aims = S.units.filter(u => u.aim && inside(u.aim));
+    let cells = '';
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const p = { x, y }, u = at(S, p), hit = aims.filter(a => a.aim.x === x && a.aim.y === y);
+      cells += `<div class="box ${u?.side === 'it' ? 'foe' : ''} ${u?.done ? 'off' : ''}" data-k="${key(p)}" style="min-height:66px;${hit.length ? 'border:3px solid #e0603a' : ''}">
+        ${u ? `<b>${u.name}</b><br>${'●'.repeat(Math.max(0, u.hp))}${'○'.repeat(u.max - Math.max(0, u.hp))} atk ${u.atk}${u.aim ? `<br><small>aims ${'ABCDE'[u.aim.x] ?? '-'}${u.aim.y + 1}</small>` : ''}` : `<small>${'ABCDE'[x]}${y + 1}</small>`}
+        ${hit.length ? `<br><span class="warn">⚔ ${hit.map(a => a.name).join(', ')}</span>` : ''}</div>`;
+    }
+    return `<div>Turn ${S.turn} of 10 · Still to arrive: ${S.waiting.map(w => `${KIND[w.id].name} (turn ${w.turn})`).join(', ') || 'none'}</div>
+      <div class="grid" style="grid-template-columns:repeat(${W},1fr)">${cells}</div>
+      <button data-k="end">End turn</button> ${S.curius ? '<button data-k="curius">Curius: act again (once)</button>' : ''}`;
+  },
+  score(S) {
+    if (S.over) return S.over === 'Victory' ? 1e6 : -1e6;
+    let n = 0;
+    for (const u of S.units) n += u.side === 'me' ? u.hp * 30 + 60 : -(u.hp * 20 + 40);
+    for (const a of S.units) if (a.aim && inside(a.aim)) { const t = at(S, a.aim); if (t) n += t.side === 'me' ? -35 : 30; }
+    const foes = S.units.filter(u => u.side === 'it');
+    for (const u of S.units) if (u.side === 'me' && foes.length) n -= Math.min(...foes.map(f => Math.abs(dist(u, f) - u.reach[0]))) * 3;
+    return n - S.waiting.length * 100;
+  },
+});
+</script></body></html>

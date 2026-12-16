@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Battle prototype (throwaway)</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<div id="app"></div>
+<script src="common.js"></script>
+<script>
+// 7 · Autobattler: buy and place units, then watch. Placements persist; the enemy adapts.
+const W = 7, H = 8;
+const HARD = -2; // extra enemy supply each round
+const SHOP = {
+  velites:     { cost: 2, range: 3, step: 1 },
+  hastati:     { cost: 3, range: 1, step: 1 },
+  legionaries: { cost: 5, range: 1, step: 1 },
+  equites:     { cost: 4, range: 1, step: 3 },
+  hoplites:    { cost: 3, range: 1, step: 1 },
+  peltasts:    { cost: 2, range: 3, step: 1 },
+  gcav:        { cost: 4, range: 1, step: 3 },
+};
+const MINE = ['velites', 'hastati', 'legionaries', 'equites'];
+const THEIRS = ['peltasts', 'hoplites', 'gcav'];
+const near = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+/** Runs one clash to the end and records a frame per tick. */
+function clash(S) {
+  const field = S.army.map((p, i) => {
+    const up = S.upgrades[p.side][p.id] ?? 0;
+    const u = mk(p.id, { side: p.side, x: p.x, y: p.y, key: i, ...SHOP[p.id] });
+    u.atk = Math.round(u.atk * (1 + 0.3 * up)); u.max = u.men = Math.round(u.men * (1 + 0.2 * up));
+    return u;
+  });
+  const frames = [];
+  let alive = [...field];
+  const fighting = side => alive.some(u => u.side === side);
+  for (let tick = 0; tick < 50 && fighting('me') && fighting('it'); tick++) {
+    const hits = new Map();
+    for (const u of [...alive].sort((a, b) => b.step - a.step)) {
+      // Cavalry hunt missile troops; everyone else takes the nearest.
+      const foes = alive.filter(f => f.side !== u.side);
+      const t = foes.sort((a, b) => (near(u, a) - (u.cls === 'cavalry' && a.cls === 'missile' ? 4 : 0)) - (near(u, b) - (u.cls === 'cavalry' && b.cls === 'missile' ? 4 : 0)))[0];
+      if (!t) break;
+      let moved = 0;
+      while (moved < u.step && near(u, t) > u.range) {
+        const options = [[Math.sign(t.x - u.x), Math.sign(t.y - u.y)], [0, Math.sign(t.y - u.y)], [Math.sign(t.x - u.x), 0], [1, Math.sign(t.y - u.y)], [-1, Math.sign(t.y - u.y)]]
+          .map(([dx, dy]) => ({ x: u.x + dx, y: u.y + dy }))
+          .filter(p => (p.x !== u.x || p.y !== u.y) && p.x >= 0 && p.x < W && p.y >= 0 && p.y < H && !alive.some(o => o.x === p.x && o.y === p.y));
+        if (!options.length) break;
+        options.sort((a, b) => near(a, t) - near(b, t));
+        u.x = options[0].x; u.y = options[0].y; moved++;
+      }
+      if (near(u, t) <= u.range) {
+        // Charging home and hitting a unit already engaged from elsewhere both hurt more.
+        const flanked = alive.some(o => o !== u && o.side === u.side && near(o, t) <= 1);
+        const n = damage(u, t, (u.cls === 'cavalry' && moved >= 2 ? 1.8 : 1) * (flanked ? 1.25 : 1));
+        hits.set(t, (hits.get(t) ?? 0) + n);
+      }
+    }
+    for (const [t, n] of hits) hurt(t, n);
+    for (const u of alive.filter(broken)) alive.forEach(o => { if (o.side === u.side && near(o, u) <= 2) o.mor -= 8; });
+    alive = alive.filter(u => !broken(u));
+    frames.push(structuredClone({ ...S, field: alive }));
+  }
+  return { frames, alive };
+}
+const free = (S, x, y) => !S.army.some(p => p.x === x && p.y === y);
+/** The enemy spends its supply, leaning towards counters of what you have. */
+function enemyBuys(S) {
+  let supply = S.income + HARD;
+  const mine = S.army.filter(p => p.side === 'me');
+  const count = cls => mine.filter(p => UNITS[p.id].cls === cls).reduce((t, p) => t + SHOP[p.id].cost, 0);
+  while (supply >= 2) {
+    const want = { hoplites: 2 + count('cavalry'), peltasts: 1 + count('heavy') / 2, gcav: 1 + count('missile') };
+    let pick = THEIRS.filter(id => SHOP[id].cost <= supply);
+    let r = Math.random() * pick.reduce((t, id) => t + want[id], 0);
+    const id = pick.find(id => (r -= want[id]) <= 0) ?? pick[0];
+    const rows = id === 'peltasts' ? [0, 1] : [2, 1];
+    const cols = id === 'gcav' ? shuffle([0, 6, 1, 5]) : shuffle([1, 2, 3, 4, 5]);
+    const spot = rows.flatMap(y => cols.map(x => ({ x, y }))).find(p => free(S, p.x, p.y))
+      ?? shuffle([0, 1, 2, 3].flatMap(y => [0, 1, 2, 3, 4, 5, 6].map(x => ({ x, y })))).find(p => free(S, p.x, p.y));
+    if (!spot) return;
+    S.army.push({ id, side: 'it', ...spot });
+    supply -= SHOP[id].cost;
+    if (S.round % 2 === 0 && supply >= 3 && Math.random() < 0.5) { S.upgrades.it[id] = (S.upgrades.it[id] ?? 0) + 1; supply -= 3; }
+  }
+}
+
+run({
+  title: '7 · Autobattler',
+  help: `<p>Spend supply to place units in your half (bottom four rows): click a unit in the shop, then a square. Then Fight and watch.
+    Every round all units return at full strength where you put them; you add more. Upgrades improve every unit of a kind (+30% attack, +20% men).
+    The side that loses a round loses morale equal to the value of the enemies still standing. First army to 0 loses.</p>
+    <p>Cavalry hunt missile troops and hit hard after a run. Spears stop cavalry. You cannot move a unit once you have fought with it.</p>`,
+  init() {
+    const S = { round: 1, income: 9, supply: 9, mine: 30, theirs: 30, army: [], upgrades: { me: {}, it: {} }, seen: 0, over: null, log: [] };
+    enemyBuys(S);
+    return S;
+  },
+  moves(S) {
+    const out = [{ a: 'fight' }];
+    for (const id of MINE) {
+      if (SHOP[id].cost <= S.supply) for (let y = 4; y < H; y++) for (let x = 0; x < W; x++) if (free(S, x, y)) out.push({ a: `buy-${id}`, b: `t${x}_${y}` });
+      if (S.supply >= 3 && (S.upgrades.me[id] ?? 0) < 2 && S.army.some(p => p.side === 'me' && p.id === id)) out.push({ a: `up-${id}` });
+    }
+    return out;
+  },
+  apply(S, m) {
+    if (m.a.startsWith('buy-')) {
+      const id = m.a.slice(4), [x, y] = m.b.slice(1).split('_').map(Number);
+      S.supply -= SHOP[id].cost;
+      return S.army.push({ id, side: 'me', x, y, fresh: true });
+    }
+    if (m.a.startsWith('up-')) {
+      const id = m.a.slice(3);
+      S.supply -= 3;
+      return S.upgrades.me[id] = (S.upgrades.me[id] ?? 0) + 1;
+    }
+    const { frames, alive } = clash(S);
+    const value = side => alive.filter(u => u.side === side).reduce((t, u) => t + SHOP[u.id].cost, 0);
+    const mine = value('me'), theirs = value('it');
+    if (mine > theirs) { S.theirs -= mine - theirs; say(S, `Round ${S.round}: you hold the field. Enemy morale -${mine - theirs}.`); }
+    else if (theirs > mine) { S.mine -= theirs - mine; say(S, `Round ${S.round}: you are driven off. Your morale -${theirs - mine}.`); }
+    else say(S, `Round ${S.round}: neither side gains.`);
+    if (S.mine <= 0) S.over = 'Defeat';
+    else if (S.theirs <= 0) S.over = 'Victory';
+    S.frames = frames;
+    if (S.over) return;
+    S.army.forEach(p => p.fresh = false);
+    S.seen = S.army.length;
+    S.round++; S.income += 2; S.supply += S.income;
+    enemyBuys(S);
+  },
+  view(S) {
+    let cells = '';
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      // Between rounds, enemy reinforcements you have not fought yet stay hidden.
+      const u = S.field ? S.field.find(u => u.x === x && u.y === y)
+        : S.army.find((p, i) => p.x === x && p.y === y && (p.side === 'me' || i < S.seen || S.round === 1));
+      const hp = u && S.field ? `<br><small>${u.men} · ${u.mor}</small>` : '';
+      cells += `<div class="box ${u?.side === 'it' ? 'foe' : ''}" data-k="t${x}_${y}" style="min-width:0;height:44px;overflow:hidden;${y === 4 ? 'border-top:3px solid #e8c15a' : ''}">${u ? `${u.fresh ? '✦ ' : ''}${UNITS[u.id].name}${hp}` : ''}</div>`;
+    }
+    const shop = MINE.map(id => {
+      const up = S.upgrades.me[id] ?? 0;
+      return `<div>${box(`buy-${id}`, `<b>${UNITS[id].name}</b> (${SHOP[id].cost})`, SHOP[id].cost > S.supply ? 'off' : '')}<small>level ${up}</small> <button data-k="up-${id}">upgrade (3)</button></div>`;
+    }).join('');
+    const foeUp = Object.entries(S.upgrades.it).map(([id, n]) => `${UNITS[id].name} ${n}`).join(', ');
+    return `<div>Round ${S.round} · Supply <b class="gold">${S.supply}</b> · Your morale ${Math.max(0, S.mine)} · Enemy morale ${Math.max(0, S.theirs)}${foeUp ? ` · Enemy upgrades: ${foeUp}` : ''}</div>
+      <div class="grid" style="grid-template-columns:repeat(${W},1fr)">${cells}</div>
+      ${S.field ? '<div class="gold">Fighting…</div>' : `<div class="row">${shop}</div><button data-k="fight">Fight</button>`}`;
+  },
+  score(S) {
+    if (S.over) return S.over === 'Victory' ? 1e6 : -1e6;
+    // Judge a setup by trying it against what is visible.
+    const seen = S.army.filter((p, i) => p.side === 'me' || i < S.seen || S.round === 1);
+    const { alive } = clash({ ...S, army: seen });
+    const value = side => alive.filter(u => u.side === side).reduce((t, u) => t + SHOP[u.id].cost * u.men / u.max, 0);
+    return S.round * 1000 + (S.mine - S.theirs) * 100 + (value('me') - value('it')) * 10 - S.supply;
+  },
+});
+</script></body></html>

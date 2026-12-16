@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Battle prototype (throwaway)</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<div id="app"></div>
+<script src="common.js"></script>
+<script>
+// 8 · Delayed orders: three wings; orders ride out from your post and arrive late.
+const HARD = 2.2; // enemy strength
+const WINGS = ['Left', 'Centre', 'Right'];
+const ORDERS = {
+  advance:  { name: 'Advance', text: 'Close up, fight normally.' },
+  hold:     { name: 'Hold', text: 'Stand still, take 40% less.' },
+  charge:   { name: 'Charge', text: 'Close 2, hit 70% harder on contact, then fight on.' },
+  withdraw: { name: 'Fall back', text: 'Open the gap, +10 morale if out of contact.' },
+  wheel:    { name: 'Wheel in', text: 'If your own wing is clear, hit a neighbouring enemy in the side.' },
+};
+const range = u => u.cls === 'missile' ? 2 : 0;
+const delay = (S, w) => S.post === w ? 0 : Math.abs(S.post - w) === 1 ? 1 : 2;
+/** Gap between the two units on a wing, in steps. */
+const inReach = (u, gap) => gap <= range(u);
+function enemyThink(S) {
+  S.wings.forEach((w, i) => {
+    const e = w.it, u = w.me;
+    if (!e) return;
+    if (!u) e.next = 'wheel';
+    else if (e.cls === 'missile') e.next = w.gap <= 1 ? 'withdraw' : w.gap > 2 ? 'advance' : 'hold';
+    else if (e.cls === 'spear') e.next = u.cls === 'cavalry' || Math.random() < 0.35 ? 'hold' : 'advance';
+    else e.next = w.gap > 0 && w.gap <= 2 && u.cls !== 'spear' ? 'charge' : Math.random() < 0.25 ? 'withdraw' : 'advance';
+  });
+}
+function step(S) {
+  // Messengers arrive.
+  for (const o of S.riding) o.eta--;
+  for (const o of S.riding.filter(o => o.eta <= 0)) if (S.wings[o.wing].me) { S.wings[o.wing].me.order = o.order; say(S, `${WINGS[o.wing]}: order to ${ORDERS[o.order].name} arrives.`); }
+  S.riding = S.riding.filter(o => o.eta > 0);
+  const contact = [];
+  S.wings.forEach(w => {
+    const before = w.gap;
+    for (const [u, other] of [[w.me, w.it], [w.it, w.me]]) {
+      if (!u || !other) continue;
+      const order = u.order;
+      if (order === 'advance' && !inReach(u, w.gap)) w.gap = Math.max(0, w.gap - 1);
+      if (order === 'charge') w.gap = Math.max(0, w.gap - 2);
+      if (order === 'withdraw' && w.gap < 3) w.gap += 1;
+    }
+    contact.push(before > 0 && w.gap === 0);
+  });
+  const hits = [];
+  S.wings.forEach((w, i) => {
+    for (const [side, foe] of [['me', 'it'], ['it', 'me']]) {
+      const u = w[side];
+      if (!u) continue;
+      let at = i, target = w[foe], flank = 1;
+      if (!target && u.order === 'wheel') {
+        at = [i - 1, i + 1].find(j => S.wings[j]?.[foe]);
+        if (at === undefined) continue;
+        target = S.wings[at][foe]; flank = 1.7;
+      }
+      if (!target || (flank === 1 && !inReach(u, w.gap))) { if (u.order === 'withdraw') u.mor = Math.min(u.morale, u.mor + 10); continue; }
+      const charging = u.order === 'charge' && contact[i] ? 1.7 : 1;
+      const guard = target.order === 'hold' ? 0.6 : 1;
+      hits.push({ u, target, n: damage(u, target, flank * charging * guard), shock: flank > 1 ? 10 : 0 });
+      // A charge is spent once it lands.
+      if (u.order === 'charge' && w.gap === 0) u.spent = true;
+    }
+  });
+  for (const h of hits) { hurt(h.target, h.n, h.shock); say(S, `${h.u.name} → ${h.target.name}: ${h.n}.`); }
+  S.wings.forEach((w, i) => {
+    for (const side of ['me', 'it']) {
+      const u = w[side];
+      if (!u) continue;
+      if (u.spent) { u.order = 'advance'; u.spent = false; }
+      if (broken(u)) {
+        say(S, `${side === 'me' ? 'Your' : 'Enemy'} ${u.name} on the ${WINGS[i].toLowerCase()} ${fate(u)}.`);
+        w[side] = null;
+        S.wings.forEach(x => x[side] && (x[side].mor -= 12));
+      }
+    }
+  });
+  // Enemy orders take a turn to arrive too, so what you see now is what they do next turn.
+  S.wings.forEach(w => { if (w.it) w.it.order = w.it.next; });
+  enemyThink(S);
+  if (!S.wings.some(w => w.it)) S.over = 'Victory';
+  else if (!S.wings.some(w => w.me) && !S.reserve) S.over = 'Defeat';
+  else if (++S.turn > 16) S.over = 'Night falls, no winner';
+}
+const troop = id => mk(id, { order: 'hold', next: 'advance' });
+const foe = id => ({ ...troop(id), atk: Math.round(UNITS[id].atk * HARD), men: Math.round(UNITS[id].men * 1.3), max: Math.round(UNITS[id].men * 1.3), mor: UNITS[id].morale + 5 });
+
+run({
+  title: '8 · Delayed orders',
+  help: `<p>You stand behind one wing. An order reaches that wing at once, a neighbouring wing next turn, the far wing the turn after. Units keep doing their last order.
+    You send up to 2 orders a turn: click an order, then a wing. Riding to another wing uses one of them.</p>
+    <p>The enemy's next move on each wing is shown. Spears on hold stop cavalry. A charge is strongest at the moment of contact. A wing with no enemy left can Wheel into its neighbour.
+    Your reserve can be sent to any empty wing.</p>`,
+  init() {
+    const S = {
+      wings: [
+        { me: troop('velites'), it: foe('gcav'), gap: 3 },
+        { me: troop('legionaries'), it: foe('hoplites'), gap: 2 },
+        { me: troop('hastati'), it: foe('peltasts'), gap: 3 },
+      ],
+      reserve: troop('equites'), post: 1, riding: [], orders: 2, turn: 1, over: null, log: [],
+    };
+    enemyThink(S);
+    S.wings.forEach(w => w.it.order = w.it.next);
+    enemyThink(S);
+    return S;
+  },
+  moves(S) {
+    const out = [{ a: 'end' }];
+    if (!S.orders) return out;
+    S.wings.forEach((w, i) => {
+      if (w.me) for (const id of Object.keys(ORDERS)) out.push({ a: `o-${id}`, b: `w${i}` });
+      else if (S.reserve && !S.riding.some(o => o.wing === i)) out.push({ a: 'reserve', b: `w${i}` });
+      if (i !== S.post) out.push({ a: 'ride', b: `w${i}` });
+    });
+    return out;
+  },
+  apply(S, m) {
+    if (m.a === 'end') {
+      step(S);
+      S.orders = 2;
+      return;
+    }
+    const i = +m.b.slice(1);
+    S.orders--;
+    if (m.a === 'ride') { S.post = i; return say(S, `Curius rides to the ${WINGS[i].toLowerCase()}.`); }
+    if (m.a === 'reserve') {
+      S.wings[i].me = S.reserve; S.reserve = null; S.wings[i].gap = Math.max(S.wings[i].gap, 1);
+      return say(S, `The reserve moves to the ${WINGS[i].toLowerCase()}.`);
+    }
+    const order = m.a.slice(2), eta = delay(S, i);
+    S.riding = S.riding.filter(o => o.wing !== i);
+    if (!eta) S.wings[i].me.order = order;
+    else S.riding.push({ wing: i, order, eta: eta + 1 });
+  },
+  view(S) {
+    const wings = S.wings.map((w, i) => {
+      const e = w.it, u = w.me;
+      const riding = S.riding.find(o => o.wing === i);
+      return box(`w${i}`, `<h3>${WINGS[i]}${S.post === i ? ' · <span class="gold">Curius here</span>' : ` · orders take ${delay(S, i)}`}</h3>
+        ${e ? `<div class="box foe">${stats(e)}<br>doing: ${ORDERS[e.order].name}<br><span class="warn">next: ${ORDERS[e.next].name}</span></div>` : '<div class="box off">no enemy</div>'}
+        <p style="text-align:center">${w.gap === 0 ? '⚔ in contact' : `gap ${'· '.repeat(w.gap)}(${w.gap})`}</p>
+        ${u ? `<div class="box">${stats(u)}<br>doing: <b>${ORDERS[u.order].name}</b>${riding ? `<br><span class="gold">${ORDERS[riding.order].name} in ${riding.eta}</span>` : ''}${range(u) ? '<br><small>shoots at gap 2</small>' : ''}</div>` : '<div class="box off">empty</div>'}`);
+    }).join('');
+    return `<div>Turn ${S.turn} of 16 · Orders left <b class="gold">${S.orders}</b></div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">${wings}</div>
+      <div class="row">${Object.entries(ORDERS).map(([id, o]) => box(`o-${id}`, `<b>${o.name}</b><br><small>${o.text}</small>`)).join('')}
+      ${box('ride', '<b>Ride</b><br><small>Move your post.</small>')}${S.reserve ? box('reserve', `<b>Reserve</b><br><small>${S.reserve.name}: send to an empty wing.</small>`) : ''}</div>
+      <button data-k="end">End turn</button>`;
+  },
+  score(S) {
+    if (S.over) return S.over === 'Victory' ? 1e6 : S.over === 'Defeat' ? -1e6 : -5e5;
+    // Look two turns ahead so that orders still on the road count.
+    const t = structuredClone(S);
+    for (let i = 0; i < 3 && !t.over; i++) step(t);
+    if (t.over === 'Victory') return 5e5 - S.turn;
+    const value = side => t.wings.reduce((n, w) => n + (w[side] ? w[side].men + w[side].mor * 2 + 150 : 0), 0);
+    return value('me') + (t.reserve ? 500 : 0) - value('it') - t.wings.reduce((n, w) => n + w.gap, 0) * 8 + S.turn * 1000;
+  },
+});
+</script></body></html>

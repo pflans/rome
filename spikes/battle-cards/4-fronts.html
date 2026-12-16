@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Battle prototype (throwaway)</title><link rel="stylesheet" href="common.css"></head>
+<body>
+<div id="app"></div>
+<script src="common.js"></script>
+<script>
+// 4 · Three fronts: unit cards committed face down, revealed together. Hold two of three fronts after turn 5.
+const C = {
+  velites:     { name: 'Velites', cost: 1, pow: 2, cls: 'missile', vs: { heavy: 3, spear: 2 } },
+  levy:        { name: 'Allied levy', cost: 1, pow: 3, cls: 'light' },
+  hastati:     { name: 'Hastati', cost: 2, pow: 5, cls: 'heavy', vs: { missile: 2 } },
+  legionaries: { name: 'Legionaries', cost: 4, pow: 9, cls: 'heavy', vs: { missile: 2 } },
+  equites:     { name: 'Equites', cost: 3, pow: 5, cls: 'cavalry', vs: { missile: 5 } },
+  surgeon:     { name: 'Surgeons', cost: 2, pow: 1, text: 'Your other cards here +2.', aura: 2 },
+  sappers:     { name: 'Sappers', cost: 2, pow: 1, text: 'Enemy cards here -2.', curse: 2 },
+  curius:      { name: 'Curius', cost: 5, pow: 6, cls: 'heavy', text: 'Your other cards everywhere +1.', banner: 1 },
+  hoplites:    { name: 'Hoplites', cost: 2, pow: 5, cls: 'spear', vs: { cavalry: 5 } },
+  phalanx:     { name: 'Veteran phalanx', cost: 4, pow: 10, cls: 'spear', vs: { cavalry: 5 } },
+  peltasts:    { name: 'Peltasts', cost: 1, pow: 3, cls: 'missile', vs: { heavy: 3 } },
+  gcav:        { name: 'Greek cavalry', cost: 3, pow: 5, cls: 'cavalry', vs: { missile: 5 } },
+  strategos:   { name: 'Strategos', cost: 5, pow: 7, cls: 'heavy', text: 'Their other cards everywhere +1.', banner: 1 },
+  mercs:       { name: 'Mercenaries', cost: 3, pow: 7, cls: 'light' },
+};
+const MINE = ['velites','velites','levy','hastati','hastati','legionaries','equites','equites','surgeon','sappers','curius'];
+const THEIRS = ['peltasts','peltasts','levy','hoplites','hoplites','hoplites','gcav','gcav','mercs','phalanx','strategos'];
+const GROUND = [
+  { name: 'Open plain', text: 'cavalry +3', mod: { cavalry: 3 } },
+  { name: 'Hill', text: 'missiles +3', mod: { missile: 3 } },
+  { name: 'Rough ground', text: 'heavy +2, cavalry -2', mod: { heavy: 2, cavalry: -2 } },
+  { name: 'River bank', text: 'spears +2', mod: { spear: 2 } },
+  { name: 'Farmland', text: 'no effect', mod: {} },
+  { name: 'Woods', text: 'light and missiles +2', mod: { light: 2, missile: 2 } },
+];
+/** Power of one side on front f. */
+function power(S, f, side) {
+  const own = S.fronts[f][side], foe = S.fronts[f][side === 'me' ? 'it' : 'me'];
+  const banner = S.fronts.flatMap(x => x[side]).filter(id => C[id].banner);
+  return own.reduce((total, id) => {
+    const c = C[id];
+    let p = c.pow + (S.fronts[f].ground.mod[c.cls] ?? 0);
+    for (const [cls, bonus] of Object.entries(c.vs ?? {})) if (foe.some(o => C[o].cls === cls)) p += bonus;
+    p += own.reduce((t, o) => t + (C[o].aura ?? 0), 0) - (c.aura ?? 0);
+    p -= foe.reduce((t, o) => t + (C[o].curse ?? 0), 0);
+    p += banner.length - (c.banner ?? 0);
+    return total + Math.max(0, p);
+  }, 0);
+}
+const held = S => [0, 1, 2].map(f => Math.sign(power(S, f, 'me') - power(S, f, 'it')));
+/** The enemy commits using only what is already revealed. */
+function enemyPlan(S) {
+  let energy = S.turn + 1;
+  const plan = [], trial = structuredClone(S);
+  for (;;) {
+    let best = null;
+    S.theirHand.forEach((id, i) => {
+      if (C[id].cost > energy || plan.some(p => p.i === i)) return;
+      for (const f of [0, 1, 2]) {
+        if (trial.fronts[f].it.length >= 4) continue;
+        trial.fronts[f].it.push(id);
+        const lead = power(trial, f, 'it') - power(trial, f, 'me');
+        trial.fronts[f].it.pop();
+        const was = power(trial, f, 'it') - power(trial, f, 'me');
+        // Worth most where it turns or secures a close front; little where the front is already decided.
+        const value = (Math.tanh(lead / 6) - Math.tanh(was / 6)) / C[id].cost ** 0.5 + Math.random() * 0.25;
+        if (!best || value > best.value) best = { i, f, id, value };
+      }
+    });
+    if (!best) return plan;
+    plan.push(best);
+    energy -= C[best.id].cost;
+    trial.fronts[best.f].it.push(best.id);
+  }
+}
+const drawCard = (deck, hand) => deck.length && hand.push(deck.pop());
+const info = id => `<b>${C[id].name}</b> ${C[id].cost ? `(${C[id].cost})` : ''} · ${C[id].pow}<br><small>${C[id].text ?? Object.entries(C[id].vs ?? {}).map(([k, v]) => `+${v} vs ${k}`).join(', ')}</small>`;
+
+run({
+  title: '4 · Three fronts',
+  help: `<p>Five turns. You get 2 energy on turn 1, rising to 6. Commit cards to any of three fronts, then Reveal: the enemy commits at the same moment and you cannot take cards back.
+    After turn 5, whoever has more power on two fronts wins. Cards stay where they are put, four per front at most.</p>
+    <p>Number in brackets is cost, the other is power. Bonuses against a type apply if any enemy of that type is on the same front. Each front's ground is shown from the start.</p>`,
+  init() {
+    const ground = shuffle([...GROUND]);
+    const S = { turn: 1, energy: 2, fronts: [0, 1, 2].map(i => ({ me: [], it: [], pending: [], ground: ground[i] })),
+      deck: shuffle([...MINE]), hand: [], theirDeck: shuffle([...THEIRS]), theirHand: [], over: null, log: [] };
+    for (let i = 0; i < 4; i++) { drawCard(S.deck, S.hand); drawCard(S.theirDeck, S.theirHand); }
+    return S;
+  },
+  moves(S) {
+    const out = [{ a: 'end' }];
+    S.hand.forEach((id, i) => {
+      if (C[id].cost > S.energy) return;
+      S.fronts.forEach((f, j) => { if (f.me.length + f.pending.length < 4) out.push({ a: `h${i}`, b: `f${j}` }); });
+    });
+    return out;
+  },
+  apply(S, m) {
+    if (m.a !== 'end') {
+      const i = +m.a.slice(1), id = S.hand[i];
+      S.hand.splice(i, 1);
+      S.energy -= C[id].cost;
+      return S.fronts[+m.b.slice(1)].pending.push(id);
+    }
+    const plan = enemyPlan(S);
+    S.fronts.forEach(f => { f.me.push(...f.pending); f.pending = []; });
+    for (const p of plan) S.fronts[p.f].it.push(p.id);
+    S.theirHand = S.theirHand.filter((_, i) => !plan.some(p => p.i === i));
+    say(S, `Turn ${S.turn}: enemy commits ${plan.map(p => `${C[p.id].name} (front ${p.f + 1})`).join(', ') || 'nothing'}.`);
+    if (S.turn === 5) {
+      const h = held(S), net = h.filter(x => x > 0).length - h.filter(x => x < 0).length;
+      const margin = [0, 1, 2].reduce((t, f) => t + power(S, f, 'me') - power(S, f, 'it'), 0);
+      S.over = net > 0 || (net === 0 && margin > 0) ? 'Victory' : net < 0 || margin < 0 ? 'Defeat' : 'Draw';
+      return;
+    }
+    S.turn++; S.energy = S.turn + 1;
+    drawCard(S.deck, S.hand); drawCard(S.theirDeck, S.theirHand);
+  },
+  view(S) {
+    const fronts = S.fronts.map((f, j) => {
+      const me = power(S, j, 'me'), it = power(S, j, 'it');
+      return box(`f${j}`, `<div class="warn">${it} enemy</div>${f.it.map(id => `<div class="box foe">${info(id)}</div>`).join('')}
+        <p style="text-align:center"><b class="gold">${f.ground.name}</b><br><small>${f.ground.text}</small></p>
+        ${f.me.map(id => `<div class="box">${info(id)}</div>`).join('')}${f.pending.map(id => `<div class="box sel">${info(id)}<br><small>face down</small></div>`).join('')}
+        <div class="gold">${me} yours ${me > it ? '· holding' : me < it ? '· losing' : ''}</div>`);
+    }).join('');
+    return `<div>Turn ${S.turn} of 5 · Energy <b class="gold">${S.energy}</b> · Enemy holds ${S.theirHand.length} cards</div>
+      <div class="grid" style="grid-template-columns:repeat(3,1fr)">${fronts}</div>
+      <div class="row">${S.hand.map((id, i) => box(`h${i}`, info(id), C[id].cost > S.energy ? 'off' : '')).join('')}</div>
+      <button data-k="end">Reveal</button>`;
+  },
+  score(S) {
+    if (S.over) return S.over === 'Victory' ? 1e6 : S.over === 'Defeat' ? -1e6 : 0;
+    const trial = { ...S, fronts: S.fronts.map(f => ({ ...f, me: [...f.me, ...f.pending] })) };
+    return [0, 1, 2].reduce((t, f) => t + Math.tanh((power(trial, f, 'me') - power(trial, f, 'it')) / 6) * 100, 0) - S.energy + S.turn * 500;
+  },
+});
+</script></body></html>

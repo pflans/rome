@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skirmish play test (throwaway)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; background: #2b2620; color: #eee3cc; max-width: 900px; margin: 16px auto; padding: 0 12px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .lanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0; }
+  .lane, .card, .res { border: 1px solid #7a6a4f; border-radius: 6px; padding: 8px; background: #3a3329; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .lane { min-height: 92px; }
+  .back { min-height: 64px; border-style: dashed; }
+  .enemy { background: #46302b; cursor: default; }
+  .target { outline: 2px solid #e8c15a; }
+  .sel { outline: 2px solid #7fd07f; }
+  .intent { color: #f0a070; font-weight: 600; }
+  .prev { color: #e8c15a; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; min-height: 40px; margin: 6px 0; }
+  .card { width: 160px; }
+  .dead { opacity: .4; cursor: default; }
+  button.big { font: inherit; padding: 8px 18px; cursor: pointer; }
+  #log { font-size: 13px; color: #bfb29a; max-height: 180px; overflow: auto; border-top: 1px solid #554a38; padding-top: 6px; }
+  small { color: #bfb29a; }
+</style>
+</head>
+<body>
+<a href="index.html" style="color:#e8c15a">← all versions</a>
+<h1>1 · Lanes <small>— throwaway, all numbers are guesses</small></h1>
+<details>
+  <summary>How to play</summary>
+  <p>Deploy up to 3 units free, then start. Each lane has a front and a back (dashed) spot. Each turn: read what the enemy will do, then spend 3 orders.
+  Click a reserve unit, then a lane, to place it (1 order, replaces whatever is there).
+  Click your unit, then another lane, to move or swap (1 order). Click a card to play it.
+  Then End turn: everyone strikes at once.</p>
+  <p>A unit's card works only while that unit is on the field. Curius, surgeon and sutler cards always work, and the sutlers give you a fifth card. </p>
+  <p>Missile units in the back shoot and cannot be reached in melee while a friend holds the front. Other units in the back just wait until the front is gone.
+  A unit with an empty lane opposite hits a neighbour from the side; cavalry doing that ride past the front and hit the back. Missiles can hit either spot.
+  Cavalry hit 1.5× on the turn they arrive or move. Spears beat cavalry, cavalry rides down missiles, heavy infantry beats missiles, missiles hurt heavy infantry.</p>
+</details>
+<div id="status"></div>
+<div class="lanes" id="enemy"></div>
+<div class="lanes" id="mine"></div>
+<b>Reserve</b><div class="row" id="reserve"></div>
+<b id="handTitle">Hand</b><div class="row" id="hand"></div>
+<p><button class="big" id="end"></button> <button class="big" id="restart">Restart</button></p>
+<div id="log"></div>
+
+<script>
+const UNITS = {
+  velites:  { name: 'Velites', cls: 'missile', men: 150, atk: 35, morale: 40 },
+  hastati:  { name: 'Hastati', cls: 'heavy', men: 300, atk: 60, morale: 60 },
+  legionaries: { name: 'Legionaries', cls: 'heavy', men: 400, atk: 65, morale: 70 },
+  equites:  { name: 'Equites', cls: 'cavalry', men: 200, atk: 50, morale: 60 },
+  hoplites: { name: 'Hoplites', cls: 'spear', men: 300, atk: 75, morale: 70 },
+  peltasts: { name: 'Peltasts', cls: 'missile', men: 150, atk: 50, morale: 45 },
+  gcav:     { name: 'Greek cavalry', cls: 'cavalry', men: 200, atk: 70, morale: 60 },
+};
+const MATCH = {
+  spear: { cavalry: 1.6 },
+  cavalry: { spear: 0.5, missile: 1.8 },
+  heavy: { missile: 1.3 },
+  missile: { heavy: 1.4, spear: 1.2, cavalry: 0.7 },
+};
+// Cards from the general and the baggage train need no unit on the field.
+const ALWAYS = ['curius', 'surgeon', 'sutlers'];
+const CARDS = [
+  { owner: 'velites', name: 'Skirmish volley', n: 2, cost: 1, text: 'Velites hit any enemy lane for 35.', pick: 'enemy' },
+  { owner: 'velites', name: 'Fall back', n: 1, cost: 0, text: 'Velites return to reserve.' },
+  { owner: 'hastati', name: 'Pila volley', n: 2, cost: 1, text: 'Hastati hit the front unit opposite for 40 now.' },
+  { owner: 'hastati', name: 'Shield wall', n: 2, cost: 1, text: 'Hastati take half losses this turn, deal 25% less.' },
+  { owner: 'legionaries', name: 'Testudo', n: 2, cost: 1, text: 'Legionaries take a quarter of missile losses this turn.' },
+  { owner: 'equites', name: 'Charge', n: 2, cost: 2, text: 'Equites deal 1.8× this turn.' },
+  { owner: 'equites', name: 'Wheel', n: 1, cost: 0, text: 'Equites move to an empty front spot and count as arriving.', pick: 'empty' },
+  { owner: 'surgeon', name: 'Field surgery', n: 2, cost: 1, text: 'A unit of yours gets 60 men back.', pick: 'friend' },
+  { owner: 'sutlers', name: 'Hot rations', n: 2, cost: 1, text: 'A unit of yours gains 20 morale.', pick: 'friend' },
+  { owner: 'curius', name: 'Curius: Stand fast', n: 1, cost: 1, text: 'No unit of yours can rout this turn. All gain 10 morale.' },
+  { owner: 'curius', name: 'Curius: Press them', n: 2, cost: 1, text: 'One unit deals 1.4× this turn.', pick: 'friend' },
+];
+
+let S;
+const $ = id => document.getElementById(id);
+const mk = id => ({ id, ...UNITS[id], max: UNITS[id].men, mor: UNITS[id].morale, fresh: false, buff: 1, guard: false, testudo: false });
+const log = t => S.log.unshift(t);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function start() {
+  const deck = CARDS.flatMap(c => Array.from({ length: c.n }, () => c));
+  S = {
+    turn: 0, orders: 0, sel: null, over: null, steadfast: false, log: [],
+    mine: Array(6).fill(null), reserve: ['velites', 'hastati', 'legionaries', 'equites'].map(mk),
+    enemy: [null, mk('hoplites'), null, null, mk('peltasts'), null], eReserve: ['gcav', 'hoplites', 'peltasts', 'gcav', 'hoplites'].map(mk),
+    intents: Array(6).fill(null), deck: shuffle(deck), hand: [], discard: [],
+  };
+  // Curius: +10 starting morale.
+  S.reserve.forEach(u => u.mor += 10);
+  plan();
+  log('Deploy up to 3 units, then start the battle. Five enemy units are held out of sight.');
+  render();
+}
+
+// Spots 0-2 are the front, 3-5 the back of the same lanes.
+const SPOTS = [0, 1, 2, 3, 4, 5];
+const spot = i => `lane ${i % 3 + 1} ${i < 3 ? 'front' : 'back'}`;
+/** The unit melee can reach in a lane: the front one, else the one behind. */
+const exposed = (side, lane) => side[lane] ? lane : side[lane + 3] ? lane + 3 : undefined;
+
+/** Enemy decides what it will do at the end of this turn; shown to the player. */
+function plan() {
+  S.intents = Array(6).fill(null);
+  const next = S.eReserve[0];
+  if (next && S.turn >= 2) {
+    const missile = next.cls === 'missile';
+    const empty = [0, 1, 2].map(l => missile ? l + 3 : l).filter(i => !S.enemy[i]);
+    if (empty.length && (next.id === 'gcav' || S.turn >= 4 || empty.length >= 2)) {
+      const want = next.cls === 'cavalry' ? 'missile' : 'cavalry';
+      const at = (missile ? empty.find(i => S.enemy[i - 3]) : empty.find(i => S.mine[exposed(S.mine, i)]?.cls === want)) ?? empty[0];
+      S.intents[at] = { kind: 'arrive', unit: next };
+    }
+  }
+  S.enemy.forEach((u, i) => {
+    if (!u) return;
+    if (u.cls === 'missile') {
+      const targets = SPOTS.filter(j => S.mine[j]);
+      targets.sort((a, b) => S.mine[a].mor - S.mine[b].mor);
+      S.intents[i] = { kind: 'shoot', at: targets[0] ?? i % 3 };
+    } else if (u.cls === 'cavalry') {
+      S.intents[i] = { kind: S.mine[exposed(S.mine, i % 3)]?.cls === 'spear' ? 'attack' : 'charge' };
+    } else {
+      S.intents[i] = { kind: S.turn % 3 === 2 ? 'brace' : 'attack' };
+    }
+  });
+}
+
+/** All strikes for this turn, computed from the current board. */
+function strikes() {
+  const enemy = S.enemy.map((u, i) => u ?? (S.intents[i]?.kind === 'arrive' ? S.intents[i].unit : null));
+  const hits = [];
+  const add = (from, i, mine) => {
+    if (!from) return;
+    const own = mine ? S.mine : enemy, foes = mine ? enemy : S.mine;
+    const lane = i % 3, shooter = from.cls === 'missile';
+    if (i >= 3 && own[lane] && !shooter) return;
+    const intent = mine ? null : S.intents[i];
+    let t = intent?.kind === 'shoot' && foes[intent.at] ? intent.at : exposed(foes, lane), flank = false;
+    if (t === undefined) {
+      const side = [lane - 1, lane + 1].find(l => l >= 0 && l < 3 && exposed(foes, l) !== undefined);
+      if (side === undefined) return;
+      t = from.cls === 'cavalry' && foes[side + 3] ? side + 3 : exposed(foes, side);
+      flank = !shooter;
+    }
+    const foe = foes[t];
+    let mul = (0.4 + 0.6 * from.men / from.max) * (MATCH[from.cls]?.[foe.cls] ?? 1) * (flank ? 1.3 : 1);
+    if (mine) {
+      mul *= from.buff * (from.fresh && from.cls === 'cavalry' ? 1.5 : 1) * (from.guard ? 0.75 : 1);
+      const theirs = S.intents[t]?.kind;
+      mul *= theirs === 'brace' ? 0.5 : theirs === 'charge' ? 1.2 : 1;
+    } else {
+      mul *= intent?.kind === 'charge' || (intent?.kind === 'arrive' && from.cls === 'cavalry') ? 1.5 : intent?.kind === 'brace' ? 0.5 : 1;
+      mul *= (foe.guard ? 0.5 : 1) * (foe.testudo && shooter ? 0.25 : 1);
+    }
+    hits.push({ from, foe, dmg: Math.round(from.atk * mul), flank });
+  };
+  S.mine.forEach((u, i) => add(u, i, true));
+  enemy.forEach((u, i) => add(u, i, false));
+  return hits;
+}
+
+/** Losses also cost morale. */
+function hurt(u, dmg, flank) {
+  const lost = Math.min(u.men, dmg);
+  u.men -= lost;
+  u.mor -= Math.round(lost / u.max * 120) + (flank ? 10 : 0);
+}
+
+/** What this turn's strikes will do to a unit, for the lane labels. */
+function forecast(u, hits, mine) {
+  const on = hits.filter(h => h.foe === u);
+  const after = { ...u };
+  on.forEach(h => hurt(after, h.dmg, h.flank));
+  const lost = u.men - after.men;
+  const fate = after.men <= 0 ? 'WILL BE DESTROYED' : after.mor <= 0 && !(mine && S.steadfast) ? 'WILL ROUT' : '';
+  const by = on.map(h => h.from.name + (h.flank ? ' (side)' : '')).join(', ');
+  return `<span class="prev">will lose ${lost}${by ? ` · hit by ${by}` : ''}</span>${fate ? `<br><span class="intent">${fate}</span>` : ''}`;
+}
+
+/** Removes dead and routed units; a rout shakes the neighbours. */
+function sweep() {
+  let again = true;
+  while (again) {
+    again = false;
+    for (const [side, mine] of [[S.mine, true], [S.enemy, false]]) {
+      side.forEach((u, i) => {
+        if (!u) return;
+        if (u.men > 0 && (u.mor > 0 || (mine && S.steadfast))) return;
+        side[i] = null;
+        if (!mine && S.intents[i]?.kind !== 'arrive') S.intents[i] = null;
+        if (mine) for (const pile of ['hand', 'deck', 'discard']) S[pile] = S[pile].filter(c => c.owner !== u.id);
+        log(`${mine ? 'Your' : 'Enemy'} ${u.name} ${u.men > 0 ? 'routed' : 'were destroyed'}.`);
+        for (const j of [i % 3 > 0 ? i - 1 : i, i % 3 < 2 ? i + 1 : i, (i + 3) % 6]) if (j !== i && side[j]) side[j].mor -= 15;
+        again = true;
+      });
+    }
+  }
+  const fighting = a => a.some(Boolean);
+  if (!fighting(S.enemy) && !S.eReserve.length) S.over = 'Victory';
+  else if (!fighting(S.mine) && !fighting(S.reserve)) S.over = 'Defeat';
+}
+
+function draw() {
+  const size = 5; // 4, plus 1 for the sutlers
+  while (S.hand.length < size) {
+    if (!S.deck.length) { if (!S.discard.length) return; S.deck = shuffle(S.discard); S.discard = []; }
+    S.hand.push(S.deck.pop());
+  }
+}
+
+function endTurn() {
+  if (S.over) return;
+  if (S.turn === 0) {
+    if (!S.mine.some(Boolean)) return;
+    S.turn = 1; S.orders = 3; S.mine.forEach(u => u && (u.fresh = false)); plan(); draw(); render(); return;
+  }
+  const hits = strikes();
+  S.intents.forEach((it, i) => {
+    if (it?.kind !== 'arrive') return;
+    S.enemy[i] = S.eReserve.shift();
+    log(`Enemy ${S.enemy[i].name} arrived in ${spot(i)}.`);
+  });
+  for (const h of hits) {
+    hurt(h.foe, h.dmg, h.flank);
+    log(`${h.from.name} → ${h.foe.name}: ${h.dmg}${h.flank ? ' (flank)' : ''}`);
+  }
+  sweep();
+  S.mine.forEach(u => u && Object.assign(u, { fresh: false, buff: 1, guard: false, testudo: false }));
+  S.steadfast = false;
+  S.discard.push(...S.hand); S.hand = []; S.sel = null;
+  if (S.turn >= 18 && !S.over) S.over = 'Night falls, no winner';
+  if (!S.over) { S.turn++; S.orders = 3; plan(); draw(); log(`— Turn ${S.turn} —`); }
+  render();
+}
+
+const laneOf = id => S.mine.findIndex(u => u?.id === id);
+const playable = c => c.cost <= S.orders && (ALWAYS.includes(c.owner) || laneOf(c.owner) >= 0);
+
+function spend(card) {
+  S.orders -= card.cost;
+  S.hand.splice(S.hand.indexOf(card), 1);
+  S.discard.push(card);
+  S.sel = null;
+  log(`Played ${card.name}.`);
+}
+
+function playCard(card) {
+  if (!playable(card) || S.over) return;
+  if (card.pick) { S.sel = { card }; return render(); }
+  const i = laneOf(card.owner), u = S.mine[i];
+  if (card.name === 'Pila volley') {
+    const t = [i % 3, i % 3 - 1, i % 3 + 1].filter(l => l >= 0 && l < 3).map(l => exposed(S.enemy, l)).find(j => j !== undefined);
+    if (t === undefined) return;
+    hurt(S.enemy[t], Math.round(40 * (S.intents[t]?.kind === 'brace' ? 0.5 : 1)));
+  }
+  if (card.name === 'Shield wall') u.guard = true;
+  if (card.name === 'Charge') u.buff *= 1.8;
+  if (card.name === 'Testudo') u.testudo = true;
+  if (card.name === 'Fall back') { S.reserve.push(u); S.mine[i] = null; }
+  if (card.name === 'Curius: Stand fast') { S.steadfast = true; S.mine.forEach(x => x && (x.mor += 10)); }
+  spend(card); sweep(); render();
+}
+
+function clickEnemy(i) {
+  const card = S.sel?.card;
+  if (card?.pick !== 'enemy' || !S.enemy[i]) return;
+  hurt(S.enemy[i], Math.round(35 * (MATCH.missile[S.enemy[i].cls] ?? 1) * (S.intents[i]?.kind === 'brace' ? 0.5 : 1)));
+  spend(card); sweep(); render();
+}
+
+function clickLane(i) {
+  if (S.over) return;
+  const sel = S.sel, here = S.mine[i];
+  if (sel?.card) {
+    const c = sel.card;
+    if (c.pick === 'empty' && !here && i < 3) {
+      const from = laneOf('equites');
+      S.mine[i] = S.mine[from]; S.mine[from] = null; S.mine[i].fresh = true; spend(c);
+    } else if (c.pick === 'friend' && here) {
+      if (c.name === 'Field surgery') here.men = Math.min(here.max, here.men + 60);
+      if (c.name === 'Hot rations') here.mor += 20;
+      if (c.name === 'Curius: Press them') here.buff *= 1.4;
+      spend(c);
+    }
+    return render();
+  }
+  const setup = S.turn === 0;
+  if (sel?.reserve && (setup || S.orders > 0)) {
+    if (setup && !here && S.mine.filter(Boolean).length >= 3) return;
+    S.reserve.splice(S.reserve.indexOf(sel.reserve), 1);
+    if (here) S.reserve.push(here);
+    sel.reserve.fresh = true;
+    S.mine[i] = sel.reserve;
+    if (!setup) S.orders--;
+    S.sel = null;
+  } else if (sel?.lane !== undefined && sel.lane !== i && (setup || S.orders > 0)) {
+    const mover = S.mine[sel.lane];
+    S.mine[sel.lane] = here; S.mine[i] = mover;
+    mover.fresh = true; if (here) here.fresh = true;
+    if (!setup) S.orders--;
+    S.sel = null;
+  } else S.sel = here && S.sel?.lane !== i ? { lane: i } : null;
+  if (setup) plan();
+  render();
+}
+
+const stats = u => `<b>${u.name}</b><br>Men ${u.men}/${u.max}<br>Morale ${u.mor}`;
+
+function el(parent, html, cls, onclick) {
+  const b = document.createElement('button');
+  b.className = cls; b.innerHTML = html; b.onclick = onclick;
+  $(parent).append(b);
+}
+
+function render() {
+  for (const id of ['enemy', 'mine', 'reserve', 'hand']) $(id).innerHTML = '';
+  const hits = S.turn && !S.over ? strikes() : [];
+  const pick = S.sel?.card?.pick;
+  for (const i of [3, 4, 5, 0, 1, 2]) {
+    const u = S.enemy[i], it = S.intents[i];
+    let intent = '';
+    if (it) intent = it.kind === 'arrive' ? `${it.unit.name} arriving!`
+      : it.kind === 'shoot' ? `Will shoot your ${spot(it.at)}`
+      : { attack: 'Will attack', charge: 'Will CHARGE', brace: 'Will brace (deals and takes half)' }[it.kind];
+    el('enemy', `${u ? stats(u) : '<small>empty</small>'}<br><span class="intent">${intent}</span>${u && S.turn ? `<br>${forecast(u, hits, false)}` : ''}`,
+      `lane enemy${i >= 3 ? ' back' : ''}${pick === 'enemy' && u ? ' target' : ''}`, () => clickEnemy(i));
+  }
+  for (const i of SPOTS) {
+    const m = S.mine[i];
+    const flags = m ? [m.fresh && m.cls === 'cavalry' && S.turn ? 'charging in' : '', m.buff > 1 ? 'pressing' : '', m.guard ? 'shield wall' : '', m.testudo ? 'testudo' : '',
+      i >= 3 && S.mine[i - 3] && m.cls !== 'missile' ? 'waiting behind' : ''].filter(Boolean).join(', ') : '';
+    el('mine', m ? `${stats(m)}<br><small>${flags}</small>${S.turn ? `<br>${forecast(m, hits, true)}` : ''}` : `<small>${spot(i)}</small>`,
+      `lane${i >= 3 ? ' back' : ''}${S.sel?.lane === i ? ' sel' : ''}${(pick === 'friend' && m) || (pick === 'empty' && !m && i < 3) ? ' target' : ''}`, () => clickLane(i));
+  }
+  for (const u of S.reserve) el('reserve', stats(u), `res${S.sel?.reserve === u ? ' sel' : ''}`, () => { S.sel = { reserve: u }; render(); });
+  for (const c of S.hand) el('hand', `<b>${c.name}</b> (${c.cost})<br><small>${c.text}</small>`,
+    `card${playable(c) ? '' : ' dead'}${S.sel?.card === c ? ' sel' : ''}`, () => playCard(c));
+  $('status').innerHTML = S.over ? `<h2>${S.over}</h2>`
+    : S.turn ? `Turn ${S.turn} · Orders <b>${S.orders}</b> · Steadfast: ${S.steadfast ? 'yes' : 'no'} · Enemy units still hidden: ${S.eReserve.length}`
+    : `<b>Deployment</b> · Enemy units still hidden: ${S.eReserve.length}`;
+  $('handTitle').textContent = S.turn ? `Hand (${S.deck.length} in deck)` : 'Hand';
+  $('end').textContent = S.turn ? 'End turn' : 'Start battle';
+  $('log').innerHTML = S.log.join('<br>');
+}
+
+$('end').onclick = endTurn;
+$('restart').onclick = start;
+start();
+</script>
+</body>
+</html>
